@@ -416,6 +416,9 @@ class ProblemBank(QWidget):
         )
         self.visual_btn.clicked.connect(self.visualize_case)
         bar.addWidget(self.visual_btn)
+        self.coach_btn = btn(sym="bulb", hint=t("Review Python in Coach", "用编程教练审查 Python"), c=PURPLE)
+        self.coach_btn.clicked.connect(self.review_case)
+        bar.addWidget(self.coach_btn)
         for sym, hint, fn in [
             ("reset", t("Reset starter code · Ctrl+Z to undo", "重置代码 · Ctrl+Z 撤销"), self.reset),
             (
@@ -843,6 +846,15 @@ class ProblemBank(QWidget):
         d.exec_()
         d.deleteLater()
 
+    def review_case(self):
+        index = self.cases.currentIndex()
+        cases = self.all_cases()
+        if self.job or self.lang != "python" or not 0 <= index < len(cases):
+            return
+        args = ", ".join(map(repr, cases[index][0]))
+        code = self.edit.toPlainText() + f"\nprint(Solution().{self.p['method']}({args}))\n"
+        self.lab.coach.import_program(code, "")
+
     def visualize_case(self):
         index = self.cases.currentIndex()
         cases = self.all_cases()
@@ -905,6 +917,8 @@ class ProblemBank(QWidget):
             button.setEnabled(not self.job and 0 <= i < len(cases))
         self.visual_btn.setVisible(self.lang == "python")
         self.visual_btn.setEnabled(self.trace_btn.isEnabled())
+        self.coach_btn.setVisible(self.lang == "python")
+        self.coach_btn.setEnabled(self.trace_btn.isEnabled())
         self.custom_btn.setEnabled(not self.job)
         if i < 0:
             return

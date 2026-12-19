@@ -21,12 +21,15 @@ class Lesson:
     python: str
     practice: str
     cases: list
+    preserve_inputs: bool = False
 
 
 LESSONS = []
 
 
-def lesson(title, summary, insight, java, python, cases, *, imports="", helpers="", before=""):
+def make_lesson(
+    title, summary, insight, java, python, cases, *, imports="", helpers="", before="", preserve_inputs=False
+):
     head, body = java.split("\n", 1)
     signature = python.splitlines()[0]
     call = cases[0][0]
@@ -52,7 +55,11 @@ def lesson(title, summary, insight, java, python, cases, *, imports="", helpers=
     example = (before.strip() + "\n\n" if before else "") + python.strip()
     footer = "\n\nprint(solve(" + b + "))\n"
     starter = (before.strip() + "\n\n" if before else "") + signature + "\n    # TODO\n    pass"
-    LESSONS.append(Lesson(title, summary, insight, prog, example + footer, starter + footer, cases))
+    return Lesson(title, summary, insight, prog, example + footer, starter + footer, cases, preserve_inputs)
+
+
+def lesson(*args, **kwargs):
+    LESSONS.append(make_lesson(*args, **kwargs))
 
 
 lesson(
@@ -180,6 +187,7 @@ lesson(
         ([[-3, 0], 7], "[-3, 0, 7] 2"),
     ],
     imports="import java.util.ArrayList;",
+    preserve_inputs=True,
 )
 
 lesson(
@@ -230,6 +238,7 @@ lesson(
     return len(seen)""",
     [([[2, 2, 7, 4, 7]], 3), ([[]], 0), ([[0, -1, 0]], 2), ([[5, 5, 5]], 1)],
     imports="import java.util.HashSet;",
+    preserve_inputs=True,
 )
 
 lesson(

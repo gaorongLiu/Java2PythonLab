@@ -41,6 +41,10 @@ with zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=
     docs = [
         "README.md",
         "PROBLEMS.md",
+        "walkthrough.png",
+        "stretch.png",
+        "coach.png",
+        "benchmark.png",
         "internals.png",
         "memory.png",
         "compare-vms.png",
@@ -137,5 +141,45 @@ with zipfile.ZipFile(dest) as z:
             digest, expected, _ = recordings[sample.key]
             assert sample.digest == digest and result == expected, sample.key
         print(len(EXAMPLES), "visualizations verified.")
+        from lab.coach_patterns import PATTERNS
+        from lab.coach_practice import DEMO as COACH_DEMO
+        from lab.coach_rules import analyze
+
+        def run_example(**req):
+            (work / "in.json").write_text(json.dumps(req), encoding="utf-8")
+            subprocess.run(
+                [str(folder / "Java2Python Lab.exe"), "--worker", str(work)], cwd=work, timeout=12, check=True
+            )
+            return json.loads((work / "result.json").read_text(encoding="utf-8"))
+
+        from lab.stretch import STRETCH
+
+        for lesson in STRETCH:
+            result = run_example(
+                lang="python",
+                stdin="",
+                code=lesson.python,
+                cases=lesson.cases,
+                preserve_inputs=lesson.preserve_inputs,
+            )
+            assert not result["error"] and len(result["checks"]) == len(lesson.cases), result
+            assert all(c[-1] for c in result["checks"]), (lesson.title, result)
+        print(len(STRETCH), "Stretch exercises verified.")
+
+        pair = run_example(coach="review", code=COACH_DEMO, other=analyze(COACH_DEMO)[0].replacement)["pair"]
+        assert len(pair) == 2 and all(not r["error"] and r["output"] == "[16, 8, 12]\n" for r in pair), pair
+        for pattern in PATTERNS:
+            result = run_example(coach="review", code=pattern.python)["pair"][0]
+            assert not result["error"] and result["output"].strip() == pattern.expected, (
+                pattern.title,
+                result,
+            )
+        print("Coach demo and", len(PATTERNS), "Python examples verified.")
+        from lab.coach_practice import CHALLENGES
+
+        demo = CHALLENGES[0]
+        timings = run_example(coach="compare", code=demo.script(), other=demo.script(True), shape=0)
+        assert timings["checks"] == 6 and len(timings["rows"]) == 3, timings
+        print("Benchmark verified.", timings["rows"])
         print(len(z.namelist()), "entries verified.")
 print(dest, dest.stat().st_size, "bytes")

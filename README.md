@@ -1,6 +1,46 @@
-# Java2Python Lab 3.3
+# Java2Python Lab 3.6
 
 A local desktop workbook for Java developers learning Python. Open the **Start Java2Python Lab** shortcut or extract the portable ZIP and start **Java2Python Lab.exe** with its **_internal** folder beside it. The Windows build includes Python 3.10. Live Java runs need a full **JDK 17 or newer** with both `java` and `javac` on PATH. Lessons have recorded examples for immediate exploration.
+
+## Work through a lesson
+
+Open **Learn** or start with `--learn`. Each of the 16 lessons now links an explanation, a prediction and two practice problems. Try **Recursion** to see how the same line can run with different local values.
+
+![The recursion walkthrough showing the caller resuming with n equal to 5 and smaller equal to 24](walkthrough.png)
+
+1. Select **Walkthrough** on the original example. **Next stop** moves the paired trace from the call to the base case and then back to the waiting caller. At the third stop, `smaller` is 24 and the highlighted multiplication has yet to execute. Step freely with **F9/F10** and choose **Return to stop** to rejoin the guide.
+2. Select **Predict output** at the final stop. Both snippets add 3, 2 and 1 as their calls return. Predict how a different base case affects each answer. You can revisit all 22 questions through **Predict outputs**.
+3. Choose **Try practice**. **Core** asks for factorial. Switch to **Stretch** to apply the same reasoning to Euclid’s algorithm. Identify which argument shrinks and when the recursion must stop.
+4. Press **F5**. **Review case** opens the first failing input. Switch cases to compare what each one checks, then choose **Show approach** and **Study solution** when you need more help. Reading a solution leaves your code and score intact.
+
+![A failed longest-run exercise showing three failing cases, two passes, a targeted explanation and the worked Python solution](stretch.png)
+
+The 16 Core exercises have 69 cases and the 16 Stretch exercises add 80. Each level saves separate drafts and progress. The sidebar shows completion for the active level. In the copying and unique-value exercises the checker also verifies that inputs are unchanged when the function returns.
+
+## Benchmark your own Python
+
+Open **Coach → Benchmark** and select **Double the evens**. Press **F5** to compare the original loop with a list comprehension. Try **Count values** with mixed integers and then with many duplicates. Does the faster version change with input size?
+
+![Benchmark comparing two Python functions on three list sizes](benchmark.png)
+
+- Edit either version, choose **Copy A → B** to start from the original, or **Copy review pair** to bring in a suggestion from Review. Each example saves its two drafts separately. **Ctrl+Z** undoes changes in the focused editor.
+- Define `solve(nums)` on each side. Allow for an empty list. Keep imports and function definitions at the top level, return a value without printing, and leave the input unchanged. Only benchmark trusted functions. The worker repeats both versions with your file and network permissions. **Esc** cancels the run. The time limit is 12 seconds.
+- The worker compares returned values on three edge cases and fresh lists of 100, 1,000 and 10,000 integers. It checks every timed call against the first result for that size. A difference, changed input or error stops the comparison. Matching samples cannot prove equivalence.
+- Each row shows the median of nine calls per version, alternating which runs first. Timing excludes startup, list copies and result checks. Bars are scaled within a row. Compare the numbers across rows. Very short timings and differences below 5% are flagged. **Copy CSV** copies the measurements in microseconds.
+
+## Review Python with Code Coach
+
+Open **Coach** or launch with `--coach`. Try **Loop demo** to see how a Java-style indexed loop becomes a Python list comprehension. Select a finding to highlight the relevant line and read the trade-offs.
+
+![Code Coach comparing an indexed loop with a list comprehension and matching output](coach.png)
+
+1. Press **F5** to run the two versions. Both should print `[16, 8, 12]`. **Apply edit** changes the Coach draft. **Ctrl+Z** undoes it. When the right pane shows the saved original, check **Run original too** to include it in the comparison.
+2. Click **Time demo** to measure only the two built-in functions on 10,000 integers. The worker checks that their results agree, alternates run order and reports the median per call across nine batches of ten. This excludes startup and tracing. Timings vary by machine and input.
+3. Try your own code with **Review in Coach** in the Python editor menu, or click the lightbulb in **Problems** to include the selected case. **Memory lab** takes a copy of the Coach draft for tracing. These actions leave the source draft and grading progress intact.
+
+The offline reviewer checks up to 60,000 characters without executing the draft. Its 40 rules flag issues such as shared defaults, repeated indexing and missing dictionary keys. Some findings offer edits. Check the assumptions and run representative inputs before adopting a suggestion. **Run only trusted code** as running both versions can repeat side effects.
+
+Choose **Java → Python** for 20 runnable pairs, **Pitfalls** for 15 output predictions, or **Refactor** for 20 challenges. Each challenge checks four cases, input preservation and the presence of the requested Python construct in `solve`. Passing these checks cannot prove a general solution. Drafts, copied input and completion marks stay in `%LOCALAPPDATA%\Java2Python Lab\coach.json`.
 
 ## Visualize an algorithm
 
@@ -131,26 +171,40 @@ Try a sequence that builds on one idea.
 1. In **Learn**, open **Sum the evens**. The example opens before both programs add 4 to a running total of 8. Press **F10**. The next snapshot shows 12.
 2. In the Python editor, change `n % 2 == 0` to `n % 2 != 0`. Press **F5**. The programs now sum different numbers. Click the difference indicator for the full output. The three-dot menu can restore the example.
 3. Switch to **Practice**. Keep the supplied `solve(nums)` signature and replace the TODO and pass statement with your own solution. The test set includes an empty list and negative numbers. Use the arrow above Python to check just that side, or press F5 to run both.
-4. Open **Predict outputs**. Try predicting the result of negative division before reading the explanation. The six questions also cover integer overflow, modulo, string equality, Unicode length and shared references.
+4. Try **Stretch → Longest even run**. For `[2, 4, 7, 6, 8, 0]`, five numbers are even but the longest uninterrupted run has length three. Decide what should reset at 7 and what should survive.
 
 ## Modes and controls
 
 - **Learn** gives you two editable implementations and a Python takeaway. Each original pair opens with real execution traces captured during the build. Edited files need a new run.
-- **Practice** gives you a Java reference and an unfinished Python function. Tests compare the types and values returned by `solve`. Passing all cases marks the lesson complete. The test counter opens case-by-case results.
+- **Practice** gives you a Java reference and an unfinished Python function. Tests compare the types and values returned by `solve`. Passing all cases marks the current level complete for that lesson. The test counter opens case-by-case results.
 - **Playground** accepts a Java program in a class named `Main` and a Python script. **Input** sends the same text to both programs on standard input. The editors keep separate drafts for all three modes.
 - **Execution trace** shows local variables immediately before each highlighted line. The output boxes always show the final output of the last completed run. Select **Linked** to cycle through synchronized, Java-only and Python-only stepping.
-- **F5** or **Ctrl+Enter** checks the selected language in Problems, traces Python in Internals and runs both sides in the other modes. **F6** plays or pauses. **F9 / F10** step back and forward. **Escape** stops a run. **F1** opens the guide. **Ctrl+S** exports the focused editor. The editor menus also open UTF-8 files, copy code and reset a draft.
+- **F5** or **Ctrl+Enter** activates the current workspace’s run or check button. **F6** plays or pauses a trace. **F9 / F10** step back and forward. **Escape** stops a run. **F1** opens the guide. **Ctrl+S** exports the focused editor. The editor menus also open UTF-8 files, copy code and reset a draft.
 - Click **English** in the top bar to switch to Simplified Chinese. The interface, lesson prompts, hints and quiz explanations are bilingual. Program output and runtime diagnostics stay in their original language.
 
 ## How the lab works
 
 The Java helper compiles with debug metadata and uses the Java Debug Interface to inspect main-thread execution in `Main` and its nested classes. The Python runner uses `sys.settrace` on frames from `main.py`. The trace pairs similar operations, method names and local values. It preserves individual line events and may hold one side still for an extra step. This alignment is a teaching aid. Equal sample outputs do not establish that two programs are equivalent for every input.
 
-The programs run in separate child processes using temporary working directories. **Run only code you trust.** They retain your account's file and network permissions. Timeouts are 14 seconds for Java and 4.5 seconds for Python. Paired traces keep up to 1,200 steps per side and summarize up to 20 local variables per frame. Outputs are limited to approximately 32 KB. The packaged Python environment supports the included lessons and common standard-library modules. Use the source build if you need additional packages.
+The programs run in separate child processes using temporary working directories. **Run only code you trust.** They retain your account's file and network permissions. Timeouts are 14 seconds for Java, 12 seconds for Coach benchmark pairs and 4.5 seconds for ordinary Python runs. Paired traces keep up to 1,200 steps per side and summarize up to 20 local variables per frame. Outputs are limited to approximately 32 KB. The packaged Python environment supports the included lessons and common standard-library modules. Use the source build if you need additional packages.
 
 Lessons, trace edits, shared input, language preference and quiz progress stay in `%LOCALAPPDATA%\Java2Python Lab\progress.json`. Problem drafts, stars and per-language progress use `problems.json` in the same folder. The app never executes saved drafts on startup. Use **Ctrl+S** for permanent copies. Launch with `--learn` to go directly to the original lessons.
 
 ## 中文快速入门
+
+在 **学习** 中选择「递归调用」，点击 **分步讲解**，通过「下一处」查看调用、基准条件和逐层返回。第三处可以看到 n 为 5、smaller 为 24，高亮的乘法还未执行。用 **F9/F10** 自由回放，点击「返回讲解处」回到关键步骤。最后点击 **预测输出**，观察基准条件的变化怎样影响返回结果。16 课共 48 个讲解位置，侧栏可重做全部 22 道预测题。
+
+进入 **练习** 后，在「基础」与「进阶」之间切换。递归课从阶乘延伸到欧几里得算法，配对课从最短列表截断延伸到补零配对。两个级别分别保存草稿与进度，共 32 道练习、149 个用例。按 **F5** 检查答案，点击 **分析用例** 查看首个失败原因，按需打开「查看思路」和「查看参考解法」。查看解法不会改动草稿或计入通过记录。
+
+选择 **教练 → 性能对比**，打开「偶数翻倍」并按 **F5**。还可切换到「统计频次」，对比随机整数与大量重复值的耗时。两侧可分别编辑或从代码审查复制，每组草稿独立保存。顶层仅保留导入和函数定义。让 `solve(nums)` 返回结果，保持输入不变，不要打印。
+
+程序先核对三个边界用例和长度为 100、1,000、10,000 的整数列表，再交替计时，每次使用新列表并检查结果。图表展示九次调用的中位数，每行独立缩放。点击「复制 CSV」可复制以微秒为单位的结果。样例一致无法证明程序完全等价。仅测试可信代码，两个版本都会以当前用户权限反复运行。按 **Esc** 停止，超时限制为 12 秒。
+
+选择 **教练** 或使用 `--coach` 启动。打开「循环示例」，选择建议，按 **F5** 对比下标循环和列表推导式的输出。点击「应用修改」更新教练草稿，**Ctrl+Z** 撤销。右侧显示原始副本时，可勾选「同时运行原始副本」。**示例测速** 只执行内置函数，先核对结果，再对一万个整数交替计时，取九批次的单次耗时中位数，每批十次。结果会随机器和输入变化。
+
+从 Python 编辑器菜单或题库灯泡按钮复制草稿，题库会带上当前用例。点击「内存实验室」可复制代码进行追踪。原草稿和评测进度保持不变。40 条离线规则最多检查 60,000 个字符，编辑和导入时不会执行代码。请只运行可信代码，同时执行两个版本会重复产生副作用。应用建议前请核对适用条件和典型输入。
+
+「Java → Python」包含 20 组可运行对照示例，「易错点」包含 15 道输出预测题，「重构练习」包含 20 道题。每题检查四组用例、输入是否被修改以及 `solve` 中是否出现指定语法，无法证明对所有输入都正确。草稿、复制的输入和完成记录保存在 `%LOCALAPPDATA%\Java2Python Lab\coach.json`。
 
 选择 **可视化** 或使用 `--visualize` 启动，探索二分查找、双指针、滑动窗口、栈、哈希表、编辑距离和递归。「我的代码」内置冒泡排序。修改 JSON 输入（变量 `data`）或 Python 代码后按 **F5** 录制。**F6** 播放或暂停，**F9/F10** 单步回放，**F8** 切换回放断点。点击单元格可置顶数值，点击调用树节点可跳到该次调用。每次最多记录 1,200 个事件或 180 次调用。
 
@@ -197,8 +251,10 @@ Close the packaged app before rebuilding. Run `.\build.ps1 -Test` to compile the
 
 The Windows workflow in `.github/workflows/windows.yml` checks the packaged workers, runs the source tests and smoke-tests the ZIP on pushes and pull requests. Set the ZIP version in `lab/__init__.py` before packaging.
 
+- `lab/coach.py` manages Code Coach. `lab/coach_rules.py` analyzes the syntax tree. `lab/coach_runner.py` runs explicit comparisons, checks and timings. Edit `lab/coach_patterns.py` and `lab/coach_practice.py` for the exercises.
+- `lab/bench_view.py` displays editable pairs and timing bars. `lab/benchmark.py` generates inputs, checks results and times the functions in a worker.
 - `lab/cases.py` validates custom inputs and builds runnable pairs. `lab/replay.py` caches the most recent linked path and renders pinned variables. Long traces use a narrow band around the diagonal to limit alignment work. Each side still visits every recorded step.
-- `lab/lessons.py` holds the 16 paired lessons and 69 practice cases. `lab/quiz.py` holds the six prediction questions.
+- `lab/lessons.py` defines the 16 lesson pairs. Keep the events and case explanations in `lab/guides.py`, the follow-up problems in `lab/stretch.py` and the lesson questions in `lab/quiz.py` in the same lesson order. Run `python -m unittest discover -s tests -p test_study.py` to check the trace references and all 149 cases in both languages.
 - `lab/heaptrace.py` captures bounded snapshots and coordinates live stops. `lab/memory_view.py` draws the graph and its memory history. The test suite checks aliasing, cycles, weak references, address reuse and playback without repeating side effects.
 - `lab/inside_lessons.py` contains the 12 Internals lessons, `lab/diagrams.py` draws their diagrams and `lab/internals.py` connects them to the inspector in `lab/microscope.py`. The build uses `tools/record_internals.py` and `tools/compare_vms.py` to verify the sample outputs and save compiled instruction listings. Rebuilding needs a full JDK with `javap`.
 - `tools/easy.txt`, `tools/medium.txt` and `tools/hard.txt` contain the methods and examples. `tools/notes.py` holds walkthroughs and porting tips, and `tools/extra.py` supplies additional test inputs.

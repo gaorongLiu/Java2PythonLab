@@ -2,6 +2,7 @@
 
 import base64
 import contextlib
+from copy import deepcopy
 import inspect
 import io
 import json
@@ -50,7 +51,7 @@ def failure(message, line=0, output=""):
     return {"error": message[:1800], "line": max(0, line or 0), "output": output, "steps": [], "checks": []}
 
 
-def python_run(code, stdin="", cases=None):
+def python_run(code, stdin="", cases=None, preserve_inputs=False):
     trace = []
     truncated = False
     output = Buffer()
@@ -84,14 +85,16 @@ def python_run(code, stdin="", cases=None):
                 # The same signature is exercised across fresh inputs, including edge cases.
                 try:
                     label = repr(args)[:115]
+                    inputs = deepcopy(args)
                     with contextlib.redirect_stdout(Buffer()):
-                        value = g["solve"](*args)
+                        value = g["solve"](*inputs)
+                    changed = preserve_inputs and repr(inputs) != repr(args)
                     checks.append(
                         [
                             label,
                             repr(expected)[:120],
-                            reprlib.repr(value)[:120],
-                            bool(type(value) is type(expected) and value == expected),
+                            reprlib.repr(value)[:120] + (" (input changed)" if changed else ""),
+                            bool(not changed and type(value) is type(expected) and value == expected),
                         ]
                     )
                 except BaseException as exc:
@@ -188,7 +191,11 @@ def worker(directory):
     d = Path(directory)
     req = json.loads((d / "in.json").read_text(encoding="utf-8"))
     try:
-        if "visual" in req:
+        if "coach" in req:
+            from lab.coach_runner import run
+
+            result = run(req, d)
+        elif "visual" in req:
             from lab.visual_trace import record
 
             result = record(req["code"], req["visual"], req["stdin"])
@@ -205,7 +212,9 @@ def worker(directory):
         elif req["lang"] == "java":
             result = java_run(req["code"], req["stdin"], d, req.get("solution", False))
         else:
-            result = python_run(req["code"], req["stdin"], req.get("cases"))
+            result = python_run(
+                req["code"], req["stdin"], req.get("cases"), req.get("preserve_inputs", False)
+            )
     except BaseException as err:
         result = failure(f"{type(err).__name__}: {err}")
     (d / "result.json").write_text(json.dumps(result, ensure_ascii=True), encoding="utf-8")

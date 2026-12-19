@@ -11,6 +11,10 @@ from PyQt5.QtWidgets import QApplication, QDialog, QMenu, QPushButton
 
 from lab.window import Lab, create_app
 from lab.lessons import LESSONS
+from lab.quiz import LESSON_OFFSET, QUIZ
+from lab.guides import GUIDES
+from lab.stretch import STRETCH, CASE_TIPS
+from lab.editor import Editor
 
 
 def wait_for(w, timeout=18):
@@ -198,4 +202,102 @@ class Desktop(unittest.TestCase):
         with patch.object(QDialog, "exec_", choose):
             w.quiz()
         self.assertEqual(w.solved, {0})
-        self.assertIn("1/6", w.quiz_button.text())
+        self.assertIn(f"1/{len(QUIZ)}", w.quiz_button.text())
+
+    def test_walkthroughs_follow_the_recorded_examples(self):
+        w = self.w
+        w.resize(1090, 690)
+        for index, guide in enumerate(GUIDES):
+            w.navigate(index=index, tab=0)
+            w.walk_btn.click()
+            for i, stop in enumerate(guide.stops):
+                self.app.processEvents()
+                self.assertEqual(w.walk_at, i)
+                self.assertEqual(w.path[w.track.value()][1], stop.event)
+                self.assertEqual(w.edits["python"].marker, stop.line)
+                self.assertEqual(w.tip_body.text(), stop.text[0])
+                self.assertLessEqual(w.minimumSizeHint().width(), 1090)
+                if i < 2:
+                    w.walk_next.click()
+            w.walk_back.click()
+            self.assertEqual(w.walk_at, 1)
+        w.translate()
+        self.assertEqual(w.tip_body.text(), GUIDES[-1].stops[1].text[1])
+        w.replace("python", "print(1)")
+        self.assertFalse(w.walk_btn.isEnabled())
+        self.assertTrue(w.walk_next.isHidden())
+
+    def test_contextual_prediction(self):
+        w = self.w
+        w.navigate(index=11, tab=0)
+        w.walk_btn.click()
+        w.rewind.click()
+        self.assertIn("Return", w.walk_next.text())
+        w.walk_next.click()
+        self.assertEqual(w.walk_at, 0)
+        w.walk_next.click()
+        w.walk_next.click()
+        index = LESSON_OFFSET + w.index
+
+        def choose(dialog):
+            choices = [b for b in dialog.findChildren(QPushButton) if "Java" in b.text()]
+            choices[QUIZ[index].answer].click()
+            return 0
+
+        with patch.object(QDialog, "exec_", choose):
+            w.walk_next.click()
+        self.assertEqual(w.solved, {index})
+        self.assertFalse(w.passed)
+        self.assertFalse(w.jobs)
+
+    def test_stretch_help_progress_and_draft_isolation(self):
+        w = self.w
+        w.navigate(tab=1)
+        w.replace("python", "# original draft")
+        w.level_buttons[1].click()
+        self.assertEqual(w.edits["python"].toPlainText(), STRETCH[0].practice)
+        draft = "def solve(nums): return sum(n % 2 == 0 for n in nums)"
+        w.replace("python", draft)
+        w.run_one("python")
+        wait_for(w)
+        self.assertIn("2/5", w.compare.text())
+        self.assertIn(CASE_TIPS[0][0][0], w.tip_head.text())
+
+        def review(d):
+            buttons = d.findChildren(QPushButton)
+            next(b for b in buttons if "Case 4" in b.text()).click()
+            reveal = next(b for b in buttons if b.text() == "Show approach")
+            solution = d.findChild(Editor)
+            self.assertTrue(solution.isHidden())
+            reveal.click()
+            self.assertTrue(solution.isHidden())
+            reveal.click()
+            self.assertFalse(solution.isHidden())
+            self.assertTrue(solution.isReadOnly())
+            self.assertEqual(solution.toPlainText(), STRETCH[0].python)
+            return 0
+
+        with patch.object(QDialog, "exec_", review):
+            w.tip_action()
+        self.assertFalse(w.stretch_passed)
+        self.assertEqual(w.edits["python"].toPlainText(), draft)
+        w.replace("python", STRETCH[0].python)
+        w.run()
+        wait_for(w)
+        self.assertEqual(w.stretch_passed, {0})
+        self.assertFalse(w.passed)
+        self.assertEqual(w.results["java"]["output"], "3\n")
+        w.translate()
+        self.assertEqual(w.lesson.title[1], w.title.text())
+        self.assertEqual(w.progress.value(), 1)
+        w.level_buttons[0].click()
+        self.assertEqual(w.progress.value(), 0)
+        self.assertEqual(w.edits["python"].toPlainText(), "# original draft")
+        w.persist()
+        clone = Lab(self.tmp.name)
+        self.addCleanup(clone.close)
+        clone.navigate(tab=1)
+        clone.level_buttons[1].click()
+        self.assertEqual(clone.edits["python"].toPlainText(), STRETCH[0].python)
+        self.assertEqual(clone.stretch_passed, {0})
+        self.assertFalse(clone.passed)
