@@ -1,0 +1,164 @@
+# Java2Python Lab 3.1
+
+A local desktop workbook for Java developers learning Python. Open the **Start Java2Python Lab** shortcut or extract the portable ZIP and start **Java2Python Lab.exe** with its **_internal** folder beside it. The Windows build includes Python 3.10. Live Java runs need a full **JDK 17 or newer** with both `java` and `javac` on PATH. Lessons have recorded examples for immediate exploration.
+
+## Watch your Python code run
+
+Open **Internals → Memory lab**, or launch the executable with `--memory`. Paste a script or choose **Open .py** for a UTF-8 Python file. You can also select **Inspect in Memory lab** from the three-dot menu in the Python Playground editor. The lab copies your code into a separate draft. Loading a file never executes it. **Run only code you trust** because the worker has your file and network permissions.
+
+![Two frames sharing a Node and a pair of objects referring to each other](memory.png)
+
+| Control | What happens |
+|---|---|
+| Live step | Starts a fresh Python worker and pauses before the first instruction. The editor locks while the run is live. |
+| F10 / F9 | Advance or revisit a recorded snapshot. Use Line or Opcode to select the step size. |
+| F6 | Play or pause. Change the playback speed between 0.5× and 4×. |
+| Finish run | Continue the live program to completion without further pauses. |
+| F5 | Record the execution for replay. During a running job, F5 or Escape stops the worker. |
+| Next GC | Jump to the next recorded collection, wrapping back to the first. Orange ticks mark observed collections. |
+| Object card | Select it to highlight its incoming and outgoing edges. Click again to clear the selection. |
+| Chart or slider | Jump to a previous snapshot. Moving forward through saved history does not execute the statements twice. |
+
+F9 shows history while the worker stays at its furthest pause. It cannot undo a file write or other external effect. At the newest snapshot F10 resumes the worker. Only the main thread is paused. Background threads, clocks and external effects can continue. Leaving a live run, changing language or switching modes stops the worker. The timeout is five seconds of uninterrupted running between pauses. An idle live pause expires after ten minutes.
+
+### Follow the two-node example
+
+1. At `return right`, follow `root` in the module and `left` in the active frame. Both arrows lead to the same numbered object.
+2. Advance to `del root`. The call has returned. The module now holds both `root` and `alias`. Each node points to the other through `.peer`.
+3. Step past both deletions. With automatic cyclic collection disabled in this demo, the two objects remain in a cycle. Amber indicates that no strong path from a variable in the diagram was found. Other references can exist outside the graph.
+4. Advance through `gc.collect()`. The weak references clear and the graph loses the two nodes. Distinguish the per-object observations from the generation totals returned by [CPython GC callbacks](https://docs.python.org/3.10/library/gc.html#gc.callbacks). The totals cover the entire worker, including tracing overhead. Reference counting can also release an object between GC cycles.
+5. Copy `root` into `saved` before either deletion. Predict what remains after collection and run again.
+
+### What the diagram measures
+
+The graph follows visible frame locals, containers, user instance attributes, slots and selected closure and class bindings. Scalars appear inline. Dashed arrows are weak links. GC badges identify tracked objects. The chart sums the [shallow sizes](https://docs.python.org/3.10/library/sys.html#sys.getsizeof) of the expanded objects once each, excluding separate storage and inline values. A plus sign indicates missing sizes. The chart is a partial view of the heap.
+
+Labels use observed object identities and [weak references](https://docs.python.org/3.10/library/weakref.html) when supported. CPython may reuse addresses. For tracked containers without weak-reference support, the lab looks for an intact previously observed cycle edge when a root disappears. Losing sight of an object alone cannot confirm that it was collected. The inspector never forces a collection between user steps.
+
+The graph is bounded to 10 user frames, 14 names per frame, 28 expanded objects and 10 fields per object. It excludes internal temporaries and native allocations. Capture stops after 600 opcode events. **Live step** pauses at that boundary to let you stop or finish without further tracing. Changes to timing, reference counts and collection behavior are possible while inspecting a program.
+
+## Python internals
+
+Choose **Internals** in the top bar. You can also start the executable with `--internals`. The worked examples, diagrams, and VM comparisons are available offline. This edition teaches **CPython 3.10.6** and compares it with Java 17. Instruction names and runtime mechanisms can change between implementations and releases.
+
+![Compilation stages, source code and the live Python syntax tree](internals.png)
+
+| Lessons | Question to investigate | What to inspect |
+|---|---|---|
+| 01–03 | How does source become executable? | Tokens, AST, symbol tables, closure cells, import caches and .pyc files |
+| 04–06 | What changes each time a function runs? | The evaluation loop, operands, frames, recursion and exception unwinding |
+| 07–09 | When do a class and its instances come into existence? | Metaclasses, class bodies, hooks, allocation, initialization, descriptors and MRO |
+| 10–12 | What can survive when execution stops or pauses? | Strong and weak references, cycles, generator state, thread scheduling and the GIL |
+
+### Try a compiler experiment
+
+1. Open **01 From source to bytecode**. Select **AST**. The expression `qty * 3 + 1` has an addition at its root. Select a node in the inspector to highlight the corresponding line. An operator without a line inherits the enclosing expression's line.
+2. Edit the return expression to `qty * (3 + 1)`. Click **Compile** to inspect the program without executing it. The new **AST** still has an addition, but **Bytecode** shows a constant 4. CPython folded the constant expression while compiling.
+3. Press **F5**. The result changes from 13 to 16. Open **Trace** and use **F9 / F10** to step or **F6** to play. Each snapshot shows the state just before the instruction. The trace lists the active calls and up to eight local bindings. Some instructions have [no associated source line](https://peps.python.org/pep-0626/).
+4. Choose **Quick check** to test your prediction. A correct answer records progress for that lesson. The reset button restores the sample, and **Ctrl+Z** undoes a reset.
+
+### Compare the two runtimes
+
+**Compare VMs** places four pairs of small programs next to the instruction sequences produced by [javap](https://docs.oracle.com/en/java/javase/17/docs/specs/man/javap.html) and [dis](https://docs.python.org/3.10/library/dis.html). Start with addition, then follow a branch, a class initializer and a constructor call. Numbers in the two listings are byte offsets within their own code blocks.
+
+![JVM and CPython instructions for creating an instance](compare-vms.png)
+
+The four-stage illustrations model the supplied examples. The operand stack illustration in lesson 4 shows the effect **after** each operation. The live inspector shows data **before** each operation. Click **Memory** on an experiment to open the dynamic diagram for that script. **Lessons** returns to the worked example. Editing clears the old inspection results. The **Example recording** label identifies a verified preview. No edited code runs automatically.
+
+Each experimental run uses a fresh local process with a five-second timeout. **Run only trusted code** because the worker has your file and network permissions. The inspector accepts up to 60,000 characters of source. It records up to 600 main-thread opcode events from the experiment, summarizes large values and caps long compiler listings at 1,200 rows. Worker threads can print output. Timing and object lifetime may change under tracing. See [Python tracing events](https://docs.python.org/3.10/library/sys.html#sys.settrace).
+
+Each lesson links to Python documentation, Java documentation and a relevant file from CPython 3.10.6. Good starting points include the [compiler](https://github.com/python/cpython/blob/v3.10.6/Python/compile.c), [evaluation loop](https://github.com/python/cpython/blob/v3.10.6/Python/ceval.c), [Python class creation](https://docs.python.org/3.10/reference/datamodel.html#customizing-class-creation) and [JVM loading, linking and initialization](https://docs.oracle.com/javase/specs/jvms/se17/html/jvms-5.html).
+
+Internals saves experiment drafts, the current topic and stage, and quiz progress in `%LOCALAPPDATA%\Java2Python Lab\internals.json`. Use **Ctrl+S** to export a Python script.
+
+![The Problems workspace showing Trapping Rain Water](problems.png)
+
+## Practice with 72 LeetCode problems
+
+The app opens in **Problems**. The [full index](PROBLEMS.md) lists 16 Easy, 32 Medium and 24 Hard problems. Each entry links to its original LeetCode page. The lab includes independently written bilingual summaries, worked examples, hints, porting notes and reference solutions. It checks your work offline using 563 local cases. A local pass does not guarantee acceptance on LeetCode. The app never submits code to LeetCode.
+
+1. Start with **#42 Trapping Rain Water**, or enter a number in search and press **Enter**. Prefix a number with `#` for an exact match. Filter by difficulty, topic or status. The star saves a problem for later.
+2. Keep the supplied `Solution` method signature and replace the unfinished body. Switch between **Python** and **Java** at any time. Each problem keeps two separate drafts. **Ctrl+S** exports the active draft. Reset is undoable with **Ctrl+Z**.
+3. **Run examples** tries the first two cases. **F5** runs the entire local set for the active language. The first failing case opens automatically. Use the case menu to review the others or read printed output under **Console**. The checker compares values and honors order-independent outputs where applicable. Complexity goals are study targets.
+4. **Hint** includes a Java-to-Python note. **Solution → Trace both** opens example 1 in the side-by-side debugger. Press **F10** to advance or **F6** to play. Trace edits are stored separately from your submission and regular Playground drafts. Returning to a modified trace requires **F5** to execute it.
+5. Checkmarks on each language record which versions have passed. The total counts a problem once, even if both pass. **Attempted** shows unfinished problems you have run. **Random from results** respects every active filter.
+
+Try a sequence that builds on one idea.
+
+| Focus | Start | Next | Challenge |
+|---|---|---|---|
+| Binary search | #704 Binary Search | #153 Find Minimum in Rotated Sorted Array | #4 Median of Two Sorted Arrays |
+| Stacks | #20 Valid Parentheses | #739 Daily Temperatures | #84 Largest Rectangle in Histogram |
+| Dynamic programming | #70 Climbing Stairs | #322 Coin Change | #312 Burst Balloons |
+| Stock trading | #121 One trade | #123 Two trades | #188 Up to k trades |
+
+![Java2Python Lab comparing the same loop in Java and Python](preview.png)
+
+## Your first experiment
+
+1. In **Learn**, open **Sum the evens**. The example opens before both programs add 4 to a running total of 8. Press **F10**. The next snapshot shows 12.
+2. In the Python editor, change `n % 2 == 0` to `n % 2 != 0`. Press **F5**. The programs now sum different numbers. Click the difference indicator for the full output. The three-dot menu can restore the example.
+3. Switch to **Practice**. Keep the supplied `solve(nums)` signature and replace the TODO and pass statement with your own solution. The test set includes an empty list and negative numbers. Use the arrow above Python to check just that side, or press F5 to run both.
+4. Open **Predict outputs**. Try predicting the result of negative division before reading the explanation. The six questions also cover integer overflow, modulo, string equality, Unicode length and shared references.
+
+## Modes and controls
+
+- **Learn** gives you two editable implementations and a Python takeaway. Each original pair opens with real execution traces captured during the build. Edited files need a new run.
+- **Practice** gives you a Java reference and an unfinished Python function. Tests compare the types and values returned by `solve`. Passing all cases marks the lesson complete. The test counter opens case-by-case results.
+- **Playground** accepts a Java program in a class named `Main` and a Python script. **Input** sends the same text to both programs on standard input. The editors keep separate drafts for all three modes.
+- **Execution trace** shows local variables immediately before each highlighted line. The output boxes always show the final output of the last completed run. Select **Linked** to cycle through synchronized, Java-only and Python-only stepping.
+- **F5** or **Ctrl+Enter** checks the selected language in Problems, traces Python in Internals and runs both sides in the other modes. **F6** plays or pauses. **F9 / F10** step back and forward. **Escape** stops a run. **F1** opens the guide. **Ctrl+S** exports the focused editor. The editor menus also open UTF-8 files, copy code and reset a draft.
+- Click **English** in the top bar to switch to Simplified Chinese. The interface, lesson prompts, hints and quiz explanations are bilingual. Program output and runtime diagnostics stay in their original language.
+
+## How the lab works
+
+The Java helper compiles with debug metadata and uses the Java Debug Interface to inspect main-thread execution in `Main` and its nested classes. The Python runner uses `sys.settrace` on frames from `main.py`. The trace pairs similar operations, method names and local values. It preserves individual line events and may hold one side still for an extra step. This alignment is a teaching aid. Equal sample outputs do not establish that two programs are equivalent for every input.
+
+The programs run in separate child processes using temporary working directories. **Run only code you trust.** They retain your account's file and network permissions. Timeouts are 14 seconds for Java and 4.5 seconds for Python. Traces keep up to 480 steps and summarize up to 20 local variables per frame. Outputs are limited to approximately 32 KB. The packaged Python environment supports the included lessons and common standard-library modules. Use the source build if you need additional packages.
+
+Lessons, trace edits, shared input, language preference and quiz progress stay in `%LOCALAPPDATA%\Java2Python Lab\progress.json`. Problem drafts, stars and per-language progress use `problems.json` in the same folder. The app never executes saved drafts on startup. Use **Ctrl+S** for permanent copies. Launch with `--learn` to go directly to the original lessons.
+
+## 中文快速入门
+
+进入 **底层原理 → 内存实验室**，粘贴代码或打开 UTF-8 的 .py 文件。选择 **实时单步** 在执行第一条指令前暂停。F10 前进，F9 回看，F6 自动播放或暂停，可在按行和按指令间切换。回看只显示历史快照，不能撤销写入文件等副作用。F5 可直接执行并记录回放。运行时按 Esc 或 F5 停止。点击 **执行到结束** 会继续执行剩余代码。
+
+点击对象卡片高亮相关引用。虚线箭头表示弱引用，橙色表示未找到从图中变量出发的强引用路径，不等于对象已回收。点击 **下次 GC** 跳到已记录的回收事件。图表只统计展开对象的浅层大小，同一对象只计算一次。GC 回收数量来自整个运行进程。只暂停主线程，后台线程仍可运行。最多追踪 600 条指令。每次继续后有 5 秒连续运行时限，暂停闲置 10 分钟会结束。
+
+点击 **底层原理** 进入 12 节交互式课程。从编译、解释执行和调用帧开始，逐步了解类创建、实例化、属性查找、循环回收、生成器与 GIL。每课包含四步原例图解、Java 对照、可编辑实验和随堂测验。左侧图解始终对应原例。右侧点击 **仅编译** 可以查看词元、语法树、作用域和字节码。点击语法树节点可定位源码行。按 **F5** 执行自己的代码，按 **F9 / F10** 在操作码之间步进。图中的操作数栈表示指令执行后的状态，追踪显示执行前的真实帧信息。实验最多记录主线程前 600 条指令，5 秒超时。
+
+打开 **虚拟机对照** 并选择 **类初始化** 或 **实例创建**，可以直接对照 JVM 17 与 CPython 3.10.6 的指令。随堂测验答对后记录进度。实验草稿和原有课程、题库草稿分开保存。
+
+新版默认进入 **题库**，含简单 16 题、中等 32 题、困难 24 题，共 563 个本地测试用例。[题目索引](PROBLEMS.md) 中的链接可打开力扣原题。题目概述、示例讲解、迁移技巧、题解和测试用例均为本项目编写，程序不会自动提交到力扣，本地通过也不保证在线评测通过。
+
+输入题号并按回车可跳转，输入 `#42` 可精确搜索「接雨水」。保留 Solution 中的方法签名，填写函数体。**运行示例** 检查前两个用例，按 **F5** 检查全部本地用例。失败后自动定位到第一个失败用例。两种语言分别保存草稿与通过记录，同一道题只计入总数一次。打开 **提示** 查看 Java 到 Python 的迁移技巧。点击 **题解 → 对比执行** 可逐步对比两个参考程序的第一个示例，不会覆盖自由编程草稿。
+
+顶栏点击 **English** 切换为简体中文。**学习** 中可以对照两种语言的代码，用 F9 / F10 回放。变量值对应高亮语句执行之前，输出框显示整次运行的最终结果。点击 **联动** 可切换为单侧步进。
+
+进入 **练习**，保留 Python 的 `solve` 函数签名，替换 TODO 和 pass 后按 F5。通过全部测试后自动记录进度。**自由编程** 支持自定义 Java 和 Python 程序，输入框为两侧提供相同的标准输入。**预测输出** 可练习负数除法、溢出、取余、字符串、Unicode 和引用等差异。
+
+只运行你信任的代码。执行程序具有你当前账户的文件和网络权限。Java 实时运行需要 JDK 17 或更高版本。
+
+## Development
+
+From the source folder with 64-bit Python 3.10 and JDK 17 installed, use PowerShell.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
+javac --release 17 -encoding UTF-8 -d jvm jvm\LabTrace.java
+.\.venv\Scripts\python.exe tools\build_bank.py
+.\.venv\Scripts\python.exe tools\record_internals.py
+.\.venv\Scripts\python.exe prepare.py
+.\.venv\Scripts\python.exe main.py
+```
+
+Close the packaged app before rebuilding. Run `.\build.ps1 -Test` to compile the debugger helper, cross-check the full bank in both languages, verify all lesson pairs, regenerate the previews, package the app and run the tests against the packaged worker. Run `.\.venv\Scripts\python.exe release.py` to build, extract and smoke-test the portable ZIP.
+
+- `lab/lessons.py` holds the 16 paired lessons and 69 practice cases. `lab/quiz.py` holds the six prediction questions.
+- `lab/heaptrace.py` captures bounded snapshots and coordinates live stops. `lab/memory_view.py` draws the graph and its memory history. The test suite checks aliasing, cycles, weak references, address reuse and playback without repeating side effects.
+- `lab/inside_lessons.py` contains the 12 Internals lessons, `lab/diagrams.py` draws their diagrams and `lab/internals.py` connects them to the inspector in `lab/microscope.py`. The build uses `tools/record_internals.py` and `tools/compare_vms.py` to verify the sample outputs and save compiled instruction listings. Rebuilding needs a full JDK with `javap`.
+- `tools/easy.txt`, `tools/medium.txt` and `tools/hard.txt` contain the methods and examples. `tools/notes.py` holds walkthroughs and porting tips, and `tools/extra.py` supplies additional test inputs.
+- `tools/build_bank.py` combines those files with `lab/sources.py`, checks all local answers using both implementations and writes `lab/bank.json` and `PROBLEMS.md`. `lab/problems.py` implements the workspace and `lab/checker.py` checks individual submissions.
+- `jvm/LabTrace.java`, `lab/execution.py` and `lab/lifetime.py` implement local execution, tracing and worker lifetime handling.
+- `lab/alignment.py` handles trace alignment and output comparison.
+- `lab/window.py`, `lab/editor.py`, `lab/paint.py` and `lab/theme.py` implement the workspace and controls.

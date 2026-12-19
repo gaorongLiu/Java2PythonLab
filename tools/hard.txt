@@ -1,0 +1,840 @@
+@4|寻找两个正序数组的中位数|search|findMedianSortedArrays nums1:A nums2:A D|O(log(min(m,n)+1))
+Two sorted arrays contain at least one number between them. Return the median of the combined sequence without merging it. Average the middle pair for even length.
+两个升序数组合计至少有一个元素。不实际合并，求合并序列的中位数。偶数长度取中间两数的平均值。
+Binary search the cut in the shorter array. Both left partitions together need half the elements rounded up. Their maximum must not exceed the right minimum.
+在较短数组中二分切分点。左半部分总长度向上取整，且左侧最大值不能超过右侧最小值。
+[([1,8],[2,5]),([2],[1,7]),([],[3,4]),([0,0],[0,0]),([-8,-3,1],[]),([-5,3,8],[1,2,9,10]),([4],[4]),([1,2,3,4,5],[20])]
+a, b = sorted([nums1, nums2], key=len)
+m, n = len(a), len(b)
+lo, hi = 0, m
+while lo <= hi:
+    i = (lo + hi) // 2
+    j = (m + n + 1) // 2 - i
+    al = a[i - 1] if i else -float("inf")
+    ar = a[i] if i < m else float("inf")
+    bl = b[j - 1] if j else -float("inf")
+    br = b[j] if j < n else float("inf")
+    if al > br:
+        hi = i - 1
+    elif bl > ar:
+        lo = i + 1
+    elif (m + n) % 2:
+        return float(max(al, bl))
+    else:
+        return (max(al, bl) + min(ar, br)) / 2
+---
+if (nums1.length > nums2.length)
+    return findMedianSortedArrays(nums2, nums1);
+int m = nums1.length, n = nums2.length, l = 0, r = m;
+while (l <= r) {
+    int i = (l + r) / 2, j = (m + n + 1) / 2 - i;
+    int a = i == 0 ? Integer.MIN_VALUE : nums1[i - 1];
+    int b = i == m ? Integer.MAX_VALUE : nums1[i];
+    int c = j == 0 ? Integer.MIN_VALUE : nums2[j - 1];
+    int d = j == n ? Integer.MAX_VALUE : nums2[j];
+    if (a > d)
+        r = i - 1;
+    else if (c > b)
+        l = i + 1;
+    else if ((m + n) % 2 == 1)
+        return Math.max(a, c);
+    else
+        return (Math.max(a, c) + (double) Math.min(b, d))
+            / 2;
+}
+throw new IllegalArgumentException();
+
+@10|正则表达式匹配|dp|isMatch s:S p:S B|O(mn)
+Match the whole lowercase string. In this valid pattern a dot consumes one arbitrary letter and a star repeats its preceding token zero or more times. Implement the matcher yourself.
+判断小写字符串是否与整个合法模式匹配。点匹配任意一个字符，星号表示前一项出现零次或多次。自行实现匹配逻辑。
+For a starred token, try skipping both pattern characters or consuming one matching letter and staying at this token.
+遇到星号时可以跳过前一项和星号，也可以匹配一个字符后继续停留在当前模式位置。
+[("aab","c*a*b"),("ab","a"),("aaa","a*"),("abc",".*"),("aaa","ab*a*c*a"),("mississippi","mis*is*p*."),("bab","b.*b"),("ab","ab.*c")]
+from functools import lru_cache
+
+@lru_cache(None)
+def match(i, j):
+    if j == len(p):
+        return i == len(s)
+    same = i < len(s) and p[j] in (s[i], ".")
+    if j + 1 < len(p) and p[j + 1] == "*":
+        return match(i, j + 2) or (
+            same and match(i + 1, j)
+        )
+    return same and match(i + 1, j + 1)
+
+return match(0, 0)
+---
+int m = s.length(), n = p.length();
+boolean[][] ok = new boolean[m + 1][n + 1];
+ok[0][0] = true;
+for (int i = 0; i <= m; i++)
+    for (int j = 1; j <= n; j++) {
+        char token = p.charAt(j - 1);
+        if (token == '*') {
+            char prev = p.charAt(j - 2);
+            ok[i][j] = ok[i][j - 2]
+                || (i > 0
+                    && (prev == '.'
+                        || prev == s.charAt(i - 1))
+                    && ok[i - 1][j]);
+        } else if (i > 0) {
+            ok[i][j] = (token == '.'
+                           || token == s.charAt(i - 1))
+                && ok[i - 1][j - 1];
+        }
+    }
+return ok[m][n];
+
+@32|最长有效括号|stack|longestValidParentheses s:S I|O(n)
+In a string made of parentheses, find the length of the longest contiguous balanced section.
+在仅包含左右圆括号的字符串中，求最长连续合法括号子串的长度。
+Store unmatched indices. A sentinel just before a valid sequence turns its endpoint into a length.
+栈保存尚未匹配的下标。保留合法片段前一个位置作为哨兵，方便计算长度。
+["()(()())",")()())","",")(","(((","(()","()(())(","())((())"]
+stack = [-1]
+best = 0
+for i, c in enumerate(s):
+    if c == "(":
+        stack.append(i)
+    else:
+        stack.pop()
+        if stack:
+            best = max(best, i - stack[-1])
+        else:
+            stack.append(i)
+return best
+---
+Deque<Integer> stack = new ArrayDeque<>();
+stack.push(-1);
+int best = 0;
+for (int i = 0; i < s.length(); i++) {
+    if (s.charAt(i) == '(')
+        stack.push(i);
+    else {
+        stack.pop();
+        if (stack.isEmpty())
+            stack.push(i);
+        else
+            best = Math.max(best, i - stack.peek());
+    }
+}
+return best;
+
+@41|缺失的第一个正数|hash|firstMissingPositive nums:A I|O(n) · O(1) space
+Find the smallest positive integer absent from an unsorted array. You can rearrange the input. Use linear time and constant extra space.
+在无序数组中寻找缺失的最小正整数。允许修改原数组，要求线性时间和常数额外空间。
+A value x in 1..n belongs at position x−1. Stop swapping if that position already contains x.
+将范围内的正整数 x 放在下标 x−1。若目标位置已有 x，停止交换以避免死循环。
+[[3,4,-1,1],[1,2,0],[1],[2],[1,1,2,2],[7,8,9],[0,-2,-1],[2,1,4,3]]
+n = len(nums)
+for i in range(n):
+    while (
+        1 <= nums[i] <= n
+        and nums[nums[i] - 1] != nums[i]
+    ):
+        j = nums[i] - 1
+        nums[i], nums[j] = nums[j], nums[i]
+for i, x in enumerate(nums, 1):
+    if x != i:
+        return i
+return n + 1
+---
+int n = nums.length;
+for (int i = 0; i < n; i++) {
+    while (nums[i] > 0 && nums[i] <= n
+        && nums[nums[i] - 1] != nums[i]) {
+        int x = nums[i];
+        nums[i] = nums[x - 1];
+        nums[x - 1] = x;
+    }
+}
+for (int i = 0; i < n; i++)
+    if (nums[i] != i + 1)
+        return i + 1;
+return n + 1;
+
+@42|接雨水|two|trap height:A I|O(n) · O(1) space
+Unit-width bars form a skyline. After rain, how many unit squares of water remain above the bars without spilling over either end?
+一排宽度为 1 的柱子形成地形。降雨后，两侧可以溢水，求柱子之间能留住的总水量。
+The shorter outer boundary is safe to process. Remember the highest wall seen on that side before adding water.
+先处理较低边界的一侧。记住该侧至今的最高墙，用它计算当前位置的积水。
+[[4,1,0,3,1,5],[2,0,2],[0],[1,2,3],[3,2,1],[3,3,3],[0,1,0,2,1,0,1,3,2,1,2,1],[5,0,1,0,5]]
+l, r = 0, len(height) - 1
+left = right = water = 0
+while l < r:
+    if height[l] <= height[r]:
+        left = max(left, height[l])
+        water += left - height[l]
+        l += 1
+    else:
+        right = max(right, height[r])
+        water += right - height[r]
+        r -= 1
+return water
+---
+int l = 0, r = height.length - 1, left = 0, right = 0,
+    water = 0;
+while (l < r) {
+    if (height[l] <= height[r]) {
+        left = Math.max(left, height[l]);
+        water += left - height[l++];
+    } else {
+        right = Math.max(right, height[r]);
+        water += right - height[r--];
+    }
+}
+return water;
+
+@44|通配符匹配|dp|isMatch s:S p:S B|O(mn)
+Match all of s. Here ? stands for one character and * stands for any sequence, including the empty string. The pattern may also contain lowercase letters.
+匹配整个字符串。模式中的 ? 表示任意单个字符，* 表示任意长度的字符序列（可为空），其余字符为小写字母。
+For a star, either keep the same text length and skip it, or extend a shorter successful star match.
+星号可以匹配空串，也可以在已经匹配的基础上继续吸收一个字符。
+[("abc","a*c"),("ab","a?c"),("","*"),("",""),("a",""),("adceb","*a*b"),("acdcb","a*c?b"),("abc","**?**")]
+dp = [True] + [False] * len(s)
+for ch in p:
+    if ch == "*":
+        for i in range(1, len(s) + 1):
+            dp[i] |= dp[i - 1]
+    else:
+        for i in range(len(s), 0, -1):
+            dp[i] = dp[i - 1] and ch in ("?", s[i - 1])
+        dp[0] = False
+return dp[-1]
+---
+boolean[] dp = new boolean[s.length() + 1];
+dp[0] = true;
+for (char c : p.toCharArray()) {
+    if (c == '*') {
+        for (int i = 1; i < dp.length; i++)
+            dp[i] |= dp[i - 1];
+    } else {
+        for (int i = s.length(); i >= 1; i--)
+            dp[i] = dp[i - 1]
+                && (c == '?' || c == s.charAt(i - 1));
+        dp[0] = false;
+    }
+}
+return dp[s.length()];
+
+@52|N 皇后 II|backtrack|totalNQueens n:I I|O(n!)
+Count arrangements of n queens on an n × n chessboard such that no pair shares a row, column or diagonal. 1 ≤ n ≤ 9.
+在 n × n 棋盘放置 n 个皇后，同行、同列、同对角线不能有两个皇后。求方案数，1 ≤ n ≤ 9。
+Place one queen in each row. Shift both diagonal masks before exploring the next row.
+每行放一个皇后，进入下一行时将两个对角线掩码向相反方向移位。
+[4,1,2,3,5,6,7,8,9]
+mask = (1 << n) - 1
+
+def visit(cols, left, right):
+    if cols == mask:
+        return 1
+    free = mask & ~(cols | left | right)
+    ways = 0
+    while free:
+        bit = free & -free
+        free -= bit
+        ways += visit(
+            cols | bit,
+            (left | bit) << 1,
+            (right | bit) >> 1,
+        )
+    return ways
+
+return visit(0, 0, 0)
+---
+return visit((1 << n) - 1, 0, 0, 0);
++++
+int visit(int mask, int cols, int left, int right) {
+    if (cols == mask)
+        return 1;
+    int free = mask & ~(cols | left | right), count = 0;
+    while (free != 0) {
+        int bit = free & -free;
+        free -= bit;
+        count += visit(mask, cols | bit, (left | bit) << 1,
+            (right | bit) >>> 1);
+    }
+    return count;
+}
+
+@76|最小覆盖子串|window|minWindow s:S t:S S|O(m + n)
+Find the shortest substring of s containing every character of t with its required frequency. Match case exactly. Return an empty string if no such window exists.
+在 s 中找到最短连续子串，覆盖 t 的全部字符及重复次数，区分大小写。无解返回空字符串。
+Track how many required characters remain missing. Shrink the left edge only while nothing is missing.
+用计数表记录还缺多少个字符。全部满足时不断尝试缩小左端。
+[("BCAACB","AA"),("abc","zz"),("a","a"),("a","aa"),("ADOBECODEBANC","ABC"),("bbaa","aba"),("aBc","B"),("xyz","zyx")]
+from collections import Counter
+
+need = Counter(t)
+missing = len(t)
+start = left = 0
+size = len(s) + 1
+for right, c in enumerate(s):
+    if need[c] > 0:
+        missing -= 1
+    need[c] -= 1
+    while not missing:
+        if right - left + 1 < size:
+            start, size = left, right - left + 1
+        need[s[left]] += 1
+        if need[s[left]] > 0:
+            missing += 1
+        left += 1
+return s[start : start + size] if size <= len(s) else ""
+---
+int[] need = new int[128];
+for (char c : t.toCharArray())
+    need[c]++;
+int missing = t.length(), left = 0, start = 0,
+    size = s.length() + 1;
+for (int right = 0; right < s.length(); right++) {
+    if (need[s.charAt(right)]-- > 0)
+        missing--;
+    while (missing == 0) {
+        if (right - left + 1 < size) {
+            start = left;
+            size = right - left + 1;
+        }
+        if (++need[s.charAt(left++)] > 0)
+            missing++;
+    }
+}
+return size > s.length()
+    ? ""
+    : s.substring(start, start + size);
+
+@84|柱状图中最大的矩形|stack|largestRectangleArea heights:A I|O(n)
+Adjacent unit-width bars have nonnegative heights. Find the area of the largest axis-aligned rectangle that fits entirely beneath the histogram.
+相邻柱宽度为 1，高度非负。求完全位于柱状图内部且边与坐标轴平行的最大矩形面积。
+Keep indices of increasing heights. A shorter bar reveals the right boundary for each popped height.
+用递增栈保存下标。出现较矮柱子时，确定被弹出高度的右边界。
+[[2,1,5,6,2,3],[4,4,4],[0],[2,4],[5,4,3,2,1],[1,2,3,4],[1,0,2,1,2],[6,2,5,4,5,1,6]]
+stack = [-1]
+best = 0
+for i, h in enumerate(heights + [0]):
+    while len(stack) > 1 and heights[stack[-1]] >= h:
+        height = heights[stack.pop()]
+        best = max(best, height * (i - stack[-1] - 1))
+    stack.append(i)
+return best
+---
+Deque<Integer> s = new ArrayDeque<>();
+s.push(-1);
+int best = 0;
+for (int i = 0; i <= heights.length; i++) {
+    int h = i == heights.length ? 0 : heights[i];
+    while (s.peek() != -1 && heights[s.peek()] >= h) {
+        int height = heights[s.pop()];
+        best =
+            Math.max(best, height * (i - s.peek() - 1));
+    }
+    s.push(i);
+}
+return best;
+
+@85|最大矩形|stack|maximalRectangle matrix:C I|O(mn)
+Given a rectangular grid of '0' and '1' characters, return the largest area of an axis-aligned block containing only ones.
+给定由字符 '0' 和 '1' 构成的矩阵，求只包含 '1' 的最大矩形面积。
+Build one histogram per row using consecutive ones above each cell. Reuse the stack from problem 84.
+逐行累计每列向上的连续 1 的个数，再复用第 84 题的单调栈。
+[[["1","0","1"],["1","1","1"],["1","1","0"]],[["0"]],[["1"]],[["1","1","1"]],[["1"],["1"],["0"]],[["1","0"],["0","1"]],[["1","1"],["1","1"]]]
+heights = [0] * (len(matrix[0]) + 1)
+best = 0
+for row in matrix:
+    for j, x in enumerate(row):
+        heights[j] = heights[j] + 1 if x == "1" else 0
+    stack = [-1]
+    for j, h in enumerate(heights):
+        while len(stack) > 1 and heights[stack[-1]] > h:
+            v = heights[stack.pop()]
+            best = max(best, v * (j - stack[-1] - 1))
+        stack.append(j)
+return best
+---
+int[] h = new int[matrix[0].length + 1];
+int best = 0;
+for (char[] row : matrix) {
+    for (int i = 0; i < row.length; i++)
+        h[i] = row[i] == '1' ? h[i] + 1 : 0;
+    Deque<Integer> s = new ArrayDeque<>();
+    s.push(-1);
+    for (int j = 0; j < h.length; j++) {
+        while (s.peek() != -1 && h[s.peek()] > h[j]) {
+            int v = h[s.pop()];
+            best =
+                Math.max(best, v * (j - s.peek() - 1));
+        }
+        s.push(j);
+    }
+}
+return best;
+
+@115|不同的子序列|dp|numDistinct s:S t:S I|O(mn)
+Count the index selections in s that spell t in order. Selecting identical letters at different positions counts separately.
+在 s 中按顺序选择下标，使对应的字符组成 t。选择不同下标视为不同方案，求方案数。
+Initialize the empty target with one way. Update target prefixes backwards to avoid reusing the same source index.
+空目标有一种方案。逆序更新目标前缀，避免同一个源字符被重复使用。
+[("babgbag","bag"),("rabbbit","rabbit"),("abc","z"),("a","aa"),("abc","abc"),("aaaaa","aa"),("banana","ana")]
+dp = [1] + [0] * len(t)
+for c in s:
+    for j in range(len(t), 0, -1):
+        if c == t[j - 1]:
+            dp[j] += dp[j - 1]
+return dp[-1]
+---
+int[] dp = new int[t.length() + 1];
+dp[0] = 1;
+for (char c : s.toCharArray())
+    for (int j = t.length(); j > 0; j--)
+        if (c == t.charAt(j - 1))
+            dp[j] += dp[j - 1];
+return dp[t.length()];
+
+@123|买卖股票的最佳时机 III|dp|maxProfit prices:A I|O(n) · O(1) space
+You can finish at most two stock trades and hold at most one share. Find the maximum total profit.
+最多完成两次买卖，手中最多持有一股。求最大总收益。
+Track the best balance after buying once, selling once, buying again and selling again.
+按第一次持有、第一次卖出、第二次持有、第二次卖出，维护四种状态。
+[[3,3,5,0,0,3,1,4],[5,4,3],[7],[1,3,2,8,4,9],[1,2,3,4],[0,1,0,2,0,5],[2,4,1,7]]
+buy1 = buy2 = -prices[0]
+sell1 = sell2 = 0
+for x in prices:
+    buy1 = max(buy1, -x)
+    sell1 = max(sell1, buy1 + x)
+    buy2 = max(buy2, sell1 - x)
+    sell2 = max(sell2, buy2 + x)
+return sell2
+---
+int buy1 = -prices[0], buy2 = buy1, sell1 = 0, sell2 = 0;
+for (int p : prices) {
+    buy1 = Math.max(buy1, -p);
+    sell1 = Math.max(sell1, buy1 + p);
+    buy2 = Math.max(buy2, sell1 - p);
+    sell2 = Math.max(sell2, buy2 + p);
+}
+return sell2;
+
+@127|单词接龙|graph|ladderLength beginWord:S endWord:S wordList:L I|O(26 · n · L²)
+Change one lowercase letter per step to reach endWord from beginWord. Every new word must be in wordList. Return the fewest words including both ends, or 0 if impossible.
+每步改变一个小写字母，从 beginWord 到达 endWord。每个新词必须在词典内。求最短序列的单词数，包含首尾，无解返回 0。
+Run BFS on words, generating neighbors by substituting one position. Remove each discovered word immediately.
+按层搜索单词，逐位替换生成邻居。发现一个新词时立刻将它从未访问集合删除。
+[("hit","cog",["hot","dot","dog","lot","log","cog"]),("cat","dog",["cot","cog"]),("a","c",["b","c"]),("cold","warm",["cord","card","ward","warm"]),("aa","bb",["bb"]),("hi","ho",["hi","ho"]),("abc","xyz",["ayz","abz","xyz"])]
+from collections import deque
+
+unseen = set(wordList)
+q = deque([(beginWord, 1)])
+while q:
+    word, steps = q.popleft()
+    if word == endWord:
+        return steps
+    for i in range(len(word)):
+        for c in "abcdefghijklmnopqrstuvwxyz":
+            nxt = word[:i] + c + word[i + 1 :]
+            if nxt in unseen:
+                unseen.remove(nxt)
+                q.append((nxt, steps + 1))
+return 0
+---
+Set<String> unseen = new HashSet<>(wordList);
+Queue<String> q = new ArrayDeque<>();
+q.add(beginWord);
+for (int steps = 1; !q.isEmpty(); steps++) {
+    for (int size = q.size(); size > 0; size--) {
+        String word = q.remove();
+        if (word.equals(endWord))
+            return steps;
+        char[] cur = word.toCharArray();
+        for (int i = 0; i < cur.length; i++) {
+            char old = cur[i];
+            for (char c = 'a'; c <= 'z'; c++) {
+                cur[i] = c;
+                String next = new String(cur);
+                if (unseen.remove(next))
+                    q.add(next);
+            }
+            cur[i] = old;
+        }
+    }
+}
+return 0;
+
+@135|分发糖果|greedy|candy ratings:A I|O(n)
+Give each child at least one candy. A child rated above an immediate neighbor must receive more than that neighbor. Minimize the total.
+每人至少一颗糖，评分高于相邻孩子的人必须比对方得到更多。求最少糖果总数。
+First satisfy increasing runs from the left. Make a reverse pass to satisfy the other side without losing earlier guarantees.
+先从左到右处理递增段，再从右向左补足另一侧要求，保留两种要求中的较大值。
+[[1,0,2],[1,2,2],[3,2,1],[4],[1,2,3,4,1],[2,2,2],[1,3,4,5,2],[7,3,1,2,4,6]]
+n = len(ratings)
+give = [1] * n
+for i in range(1, n):
+    if ratings[i] > ratings[i - 1]:
+        give[i] = give[i - 1] + 1
+for i in range(n - 2, -1, -1):
+    if ratings[i] > ratings[i + 1]:
+        give[i] = max(give[i], give[i + 1] + 1)
+return sum(give)
+---
+int n = ratings.length;
+int[] candies = new int[n];
+Arrays.fill(candies, 1);
+for (int i = 1; i < n; i++)
+    if (ratings[i] > ratings[i - 1])
+        candies[i] = candies[i - 1] + 1;
+for (int i = n - 2; i >= 0; i--)
+    if (ratings[i] > ratings[i + 1])
+        candies[i] =
+            Math.max(candies[i], candies[i + 1] + 1);
+return Arrays.stream(candies).sum();
+
+@154|旋转数组中的最小值 II|search|findMin nums:A I|O(log n) typical · O(n) worst
+An ascending array with duplicates has been rotated. Return the minimum. Explain why duplicates can force linear time.
+非递减数组经过旋转，允许重复值。求最小元素，并思考为何重复值可能使算法退化到线性时间。
+If the middle equals the right edge, deleting that edge still leaves an equal candidate.
+中点与右端相等时，可排除右端，因为中点保留了等值候选。
+[[3,3,1,2,3],[1,1,1,0,1],[2,2,2],[1],[1,2,3,3],[2,2,0,1,2],[5,4,5,5,5]]
+l, r = 0, len(nums) - 1
+while l < r:
+    m = (l + r) // 2
+    if nums[m] > nums[r]:
+        l = m + 1
+    elif nums[m] < nums[r]:
+        r = m
+    else:
+        r -= 1
+return nums[l]
+---
+int l = 0, r = nums.length - 1;
+while (l < r) {
+    int m = (l + r) / 2;
+    if (nums[m] > nums[r])
+        l = m + 1;
+    else if (nums[m] < nums[r])
+        r = m;
+    else
+        r--;
+}
+return nums[l];
+
+@174|地下城游戏|dp|calculateMinimumHP dungeon:M I|O(mn)
+A grid cell adds its signed value to your health when entered, including both endpoints. Walk right or down from top-left to bottom-right. Find the least starting health that keeps you strictly alive.
+从左上到右下，只能向右或向下。每进入一个格子就加上其数值，起点终点都计算。求全程生命值始终大于零所需的最小初始值。
+Work backwards. The health required before a cell is at least one and must leave enough for the cheaper next step.
+从终点倒推。进入当前格前的生命值至少为 1，并且足以满足后续较容易的路线。
+[[[-2,-3,3],[-5,-10,1],[10,30,-5]],[[0]],[[-6]],[[5]],[[-1,-2,-3]],[[3,-9],[1,-6]],[[2],[-3],[7]]]
+n = len(dungeon[0])
+dp = [float("inf")] * (n + 1)
+dp[n - 1] = 1
+for row in reversed(dungeon):
+    for j in range(n - 1, -1, -1):
+        dp[j] = max(1, min(dp[j], dp[j + 1]) - row[j])
+return dp[0]
+---
+int n = dungeon[0].length;
+int[] dp = new int[n + 1];
+Arrays.fill(dp, Integer.MAX_VALUE);
+dp[n - 1] = 1;
+for (int r = dungeon.length - 1; r >= 0; r--)
+    for (int j = n - 1; j >= 0; j--)
+        dp[j] = Math.max(1,
+            Math.min(dp[j], dp[j + 1]) - dungeon[r][j]);
+return dp[0];
+
+@188|买卖股票的最佳时机 IV|dp|maxProfit k:I prices:A I|O(nk)
+Maximize total profit across at most k completed trades. A purchase must be closed by a sale before buying again.
+最多完成 k 次交易。下次买入之前必须卖出当前持有的股票。求最大总利润。
+Generalize the four states from problem 123 into arrays indexed by the number of buys allowed.
+把第 123 题的四种状态推广成数组，按允许的交易次数编号。
+[(2,[2,4,1,7]),(1,[6,5,4]),(4,[3]),(2,[3,2,6,5,0,3]),(100,[1,5,2,8]),(1,[1,3,2,8,4,9]),(3,[1,5,1,4,1,3])]
+hold = [-prices[0]] * (k + 1)
+cash = [0] * (k + 1)
+for p in prices:
+    for i in range(k, 0, -1):
+        cash[i] = max(cash[i], hold[i] + p)
+        hold[i] = max(hold[i], cash[i - 1] - p)
+return cash[k]
+---
+int[] hold = new int[k + 1], cash = new int[k + 1];
+Arrays.fill(hold, -prices[0]);
+for (int p : prices)
+    for (int i = k; i > 0; i--) {
+        cash[i] = Math.max(cash[i], hold[i] + p);
+        hold[i] = Math.max(hold[i], cash[i - 1] - p);
+    }
+return cash[k];
+
+@239|滑动窗口最大值|window|maxSlidingWindow nums:A k:I A|O(n)
+Slide a window of k consecutive elements one position at a time from left to right. Return the maximum of every full window.
+大小为 k 的窗口从左向右逐格滑动，依次返回每个完整窗口的最大值。
+Use a deque of indices with decreasing values. Drop expired indices at the front and dominated ones at the back.
+双端队列存放下标，保持对应值递减。队首移除过期项，队尾移除不可能再成为最大值的项。
+[([4,2,7,3,5],2),([1,3,-1,-3,5,3,6,7],3),([9],1),([-7,-3,-8],2),([3,3,2,1],3),([9,7,1],3),([5,4,3,2,1],1)]
+from collections import deque
+
+q = deque()
+out = []
+for i, x in enumerate(nums):
+    while q and q[0] <= i - k:
+        q.popleft()
+    while q and nums[q[-1]] <= x:
+        q.pop()
+    q.append(i)
+    if i >= k - 1:
+        out.append(nums[q[0]])
+return out
+---
+Deque<Integer> q = new ArrayDeque<>();
+int[] out = new int[nums.length - k + 1];
+for (int i = 0; i < nums.length; i++) {
+    while (!q.isEmpty() && q.peekFirst() <= i - k)
+        q.removeFirst();
+    while (!q.isEmpty() && nums[q.peekLast()] <= nums[i])
+        q.removeLast();
+    q.addLast(i);
+    if (i >= k - 1)
+        out[i - k + 1] = nums[q.peekFirst()];
+}
+return out;
+
+@312|戳气球|dp|maxCoins nums:A I|O(n³)
+Removing a balloon earns its value multiplied by the current neighbors’ values. Treat missing neighbors as 1. Find the best total over all removal orders.
+每次移除一个气球，得分是它与当前左右邻居的数值之积。缺少的邻居按 1 计算，求最大总分。
+Choose the last balloon removed inside each open interval. The endpoints then remain fixed while solving both halves.
+枚举每个开区间最后移除的气球。这样左右子问题的边界在求解时是固定的。
+[[3,1,5,8],[1,5],[9],[0,2,0,3],[1,1,1],[2,4,6,3],[5,0,1,7,2],[0,0]]
+a = [1] + nums + [1]
+n = len(a)
+dp = [[0] * n for _ in a]
+for gap in range(2, n):
+    for i in range(n - gap):
+        j = i + gap
+        dp[i][j] = max(
+            dp[i][k] + dp[k][j] + a[i] * a[k] * a[j]
+            for k in range(i + 1, j)
+        )
+return dp[0][-1]
+---
+int n = nums.length + 2;
+int[] a = new int[n];
+a[0] = a[n - 1] = 1;
+System.arraycopy(nums, 0, a, 1, nums.length);
+int[][] dp = new int[n][n];
+for (int gap = 2; gap < n; gap++)
+    for (int i = 0; i + gap < n; i++) {
+        int j = i + gap;
+        for (int k = i + 1; k < j; k++)
+            dp[i][j] = Math.max(dp[i][j],
+                dp[i][k] + dp[k][j]
+                    + a[i] * a[k] * a[j]);
+    }
+return dp[0][n - 1];
+
+@329|矩阵中的最长递增路径|graph|longestIncreasingPath matrix:M I|O(mn)
+Find the most cells you can visit on a strictly increasing path. Start anywhere and move one place up, down, left or right without wrapping.
+可从矩阵任意位置出发，沿上下左右移动，不能越界。求严格递增路径最多经过的格子数。
+Orient edges from lower to higher cells. Peel off local minima in layers to measure the longest chain.
+从低值向高值连边，以分层拓扑排序逐层移除局部最小值，层数就是最长链长度。
+[[[9,9,4],[6,6,8],[2,1,1]],[[1,2],[4,3]],[[5]],[[1,1],[1,1]],[[8,6,5,4]],[[1,2,3],[6,5,4],[7,8,9]],[[0],[5],[3]]]
+from collections import deque
+
+m, n = len(matrix), len(matrix[0])
+
+def neighbors(r, c):
+    for i, j in (
+        (r - 1, c),
+        (r + 1, c),
+        (r, c - 1),
+        (r, c + 1),
+    ):
+        if 0 <= i < m and 0 <= j < n:
+            yield i, j
+
+degree = [[0] * n for _ in matrix]
+q = deque()
+for i in range(m):
+    for j in range(n):
+        degree[i][j] = sum(
+            matrix[x][y] < matrix[i][j]
+            for x, y in neighbors(i, j)
+        )
+        if degree[i][j] == 0:
+            q.append((i, j))
+layers = 0
+while q:
+    layers += 1
+    for _ in range(len(q)):
+        i, j = q.popleft()
+        for x, y in neighbors(i, j):
+            if matrix[x][y] > matrix[i][j]:
+                degree[x][y] -= 1
+                if degree[x][y] == 0:
+                    q.append((x, y))
+return layers
+---
+int m = matrix.length, n = matrix[0].length, layers = 0;
+int[] dir = {0, 1, 0, -1, 0};
+int[][] degree = new int[m][n];
+Queue<Integer> q = new ArrayDeque<>();
+for (int i = 0; i < m; i++)
+    for (int j = 0; j < n; j++) {
+        for (int k = 0; k < 4; k++) {
+            int x = i + dir[k], y = j + dir[k + 1];
+            if (x >= 0 && x < m && y >= 0 && y < n
+                && matrix[x][y] < matrix[i][j])
+                degree[i][j]++;
+        }
+        if (degree[i][j] == 0)
+            q.add(i * n + j);
+    }
+while (!q.isEmpty()) {
+    layers++;
+    for (int size = q.size(); size > 0; size--) {
+        int pos = q.remove(), i = pos / n, j = pos % n;
+        for (int k = 0; k < 4; k++) {
+            int x = i + dir[k], y = j + dir[k + 1];
+            if (x >= 0 && x < m && y >= 0 && y < n
+                && matrix[x][y] > matrix[i][j]
+                && --degree[x][y] == 0)
+                q.add(x * n + y);
+        }
+    }
+}
+return layers;
+
+@354|俄罗斯套娃信封问题|sort|maxEnvelopes envelopes:M I|O(n log n)
+Nest envelopes without rotating them. Each enclosing envelope must have strictly greater width and height. Return the longest possible chain.
+信封不能旋转。外层信封的宽和高都必须严格大于内层。求最多能嵌套多少个信封。
+Sort by increasing width and decreasing height on ties, then compute a strictly increasing subsequence of heights.
+按宽升序排列，同宽时按高降序，再计算高度的最长严格递增子序列。
+[[[5,4],[6,4],[6,7],[2,3]],[[1,1],[1,1]],[[2,1],[2,3],[2,4]],[[9,8]],[[1,2],[2,3],[3,4]],[[4,2],[3,3],[2,4]],[[1,1],[1,3],[2,2],[2,4],[3,3]]]
+from bisect import bisect_left
+
+tails = []
+for _, h in sorted(
+    envelopes, key=lambda a: (a[0], -a[1])
+):
+    pos = bisect_left(tails, h)
+    if pos == len(tails):
+        tails.append(h)
+    else:
+        tails[pos] = h
+return len(tails)
+---
+Arrays.sort(envelopes,
+    (a, b)
+        -> a[0] == b[0] ? Integer.compare(b[1], a[1])
+                        : Integer.compare(a[0], b[0]));
+int[] t = new int[envelopes.length];
+int n = 0;
+for (int[] e : envelopes) {
+    int i = Arrays.binarySearch(t, 0, n, e[1]);
+    if (i < 0)
+        i = -i - 1;
+    t[i] = e[1];
+    if (i == n)
+        n++;
+}
+return n;
+
+@410|分割数组的最大值|search|splitArray nums:A k:I I|O(n log(sum + 1))
+Cut a nonnegative array into exactly k nonempty consecutive parts. Minimize the largest part sum.
+把非负数组划分成恰好 k 个非空连续段，使最大段和尽可能小。
+Binary search a sum cap. Greedily fill each part to find the fewest parts needed under that cap.
+二分段和上限，贪心地让每段尽可能长，得到这个上限下需要的最少段数。
+[([7,2,5,10,8],2),([1,2,3,4,5],2),([0,0,0],2),([9],1),([1,8,4],3),([1,4,4],1),([2,3,1,2,4,3],3)]
+lo, hi = max(nums), sum(nums)
+while lo < hi:
+    cap = (lo + hi) // 2
+    parts, total = 1, 0
+    for x in nums:
+        if total + x > cap:
+            parts += 1
+            total = 0
+        total += x
+    if parts <= k:
+        hi = cap
+    else:
+        lo = cap + 1
+return lo
+---
+int lo = Arrays.stream(nums).max().getAsInt(),
+    hi = Arrays.stream(nums).sum();
+while (lo < hi) {
+    int cap = lo + (hi - lo) / 2, parts = 1, total = 0;
+    for (int x : nums) {
+        if (total + x > cap) {
+            parts++;
+            total = 0;
+        }
+        total += x;
+    }
+    if (parts <= k)
+        hi = cap;
+    else
+        lo = cap + 1;
+}
+return lo;
+
+@862|和至少为 K 的最短子数组|window|shortestSubarray nums:A k:I I|O(n)
+Find the length of the shortest nonempty contiguous segment with sum at least k. Values can be negative. Return −1 if impossible.
+数组可能含负数。求和至少为 k 的最短非空连续子数组长度，不存在则返回 −1。
+Maintain indices with strictly increasing prefix sums. Later, smaller prefixes dominate earlier ones. Use 64-bit prefix totals in Java.
+维护前缀和严格递增的下标队列。更靠后且更小的前缀更有优势。Java 中用 long 累加。
+[([2,-1,2],3),([1,2],4),([84,-37,32,40,95],167),([1],1),([-9,10,-2,3],9),([-1,-2,-3],1),([17,-9,7,10,2],18)]
+from collections import deque
+
+q = deque([(0, 0)])
+total, best = 0, len(nums) + 1
+for i, x in enumerate(nums, 1):
+    total += x
+    while q and total - q[0][1] >= k:
+        best = min(best, i - q.popleft()[0])
+    while q and total <= q[-1][1]:
+        q.pop()
+    q.append((i, total))
+return best if best <= len(nums) else -1
+---
+int n = nums.length, ans = n + 1;
+long[] sums = new long[n + 1];
+Deque<Integer> q = new ArrayDeque<>();
+for (int i = 0; i <= n; i++) {
+    if (i > 0)
+        sums[i] = sums[i - 1] + nums[i - 1];
+    while (!q.isEmpty()
+        && sums[i] - sums[q.peekFirst()] >= k)
+        ans = Math.min(ans, i - q.removeFirst());
+    while (!q.isEmpty() && sums[i] <= sums[q.peekLast()])
+        q.removeLast();
+    q.addLast(i);
+}
+return ans > n ? -1 : ans;
+
+@1312|让字符串成为回文串的最少插入次数|dp|minInsertions s:S I|O(n²)
+Insert characters anywhere in a lowercase string without removing or reordering its letters. Return the fewest insertions needed for a palindrome.
+允许在小写字符串任意位置插入字符，不能删除或重排原字符。求变为回文串所需的最少插入次数。
+For equal ends recurse inside. Otherwise add one character and take the cheaper way of dropping one end from the subproblem.
+两端相等时只需考虑内部。否则插入一个字符，选择去掉左端或右端后代价更小的子问题。
+["mbadm","zzazz","leetcode","a","ab","race","abcda","aaab"]
+n = len(s)
+dp = [0] * n
+for i in range(n - 2, -1, -1):
+    diagonal = 0
+    for j in range(i + 1, n):
+        old = dp[j]
+        dp[j] = (
+            diagonal
+            if s[i] == s[j]
+            else 1 + min(dp[j], dp[j - 1])
+        )
+        diagonal = old
+return dp[-1]
+---
+int n = s.length();
+int[][] dp = new int[n][n];
+for (int i = n - 2; i >= 0; i--)
+    for (int j = i + 1; j < n; j++)
+        dp[i][j] = s.charAt(i) == s.charAt(j)
+            ? dp[i + 1][j - 1]
+            : 1 + Math.min(dp[i + 1][j], dp[i][j - 1]);
+return dp[0][n - 1];

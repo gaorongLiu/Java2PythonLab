@@ -1,0 +1,339 @@
+@1|两数之和|hash|twoSum nums:A target:I A|O(n)
+Find two different positions whose values add to target. There is one valid pair. Return zero-based indices in either order.
+找出和为 target 的两个不同位置。答案唯一，按任意顺序返回从零开始的下标。
+Before storing a number, look up its missing partner. This prevents reusing the current position.
+先查询需要的另一个数，再记录当前数，避免重复使用同一个位置。
+[([5,1,9,4],10),([6,6],12),([-3,4,2,8],5),([0,5,0],0),([4,1,7],5),([-8,-3,-6],-9)]
+seen = {}
+for i, x in enumerate(nums):
+    if target - x in seen:
+        return [seen[target - x], i]
+    seen[x] = i
+return []
+---
+Map<Integer, Integer> seen = new HashMap<>();
+for (int i = 0; i < nums.length; i++) {
+    int partner = target - nums[i];
+    if (seen.containsKey(partner))
+        return new int[] {seen.get(partner), i};
+    seen.put(nums[i], i);
+}
+return new int[0];
+
+@9|回文数|math|isPalindrome x:I B|O(log n)
+Does the signed integer read identically from either direction in decimal? Try using arithmetic only.
+判断整数的十进制表示是否正反相同。尝试只用算术运算。
+Reverse the last half. A nonzero number ending in zero cannot work.
+只反转后一半。非零数若以零结尾就不是回文数。
+[4554,-121,110,0,7,1001,12321,2147483647]
+if x < 0 or (x and x % 10 == 0):
+    return False
+right = 0
+while x > right:
+    right = right * 10 + x % 10
+    x //= 10
+return x == right or x == right // 10
+---
+if (x < 0 || (x != 0 && x % 10 == 0))
+    return false;
+int right = 0;
+while (x > right) {
+    right = right * 10 + x % 10;
+    x /= 10;
+}
+return x == right || x == right / 10;
+
+@13|罗马数字转整数|strings|romanToInt s:S I|O(n)
+Decode a valid Roman numeral between 1 and 3999, including subtractive forms such as IX.
+将 1 到 3999 的合法罗马数字转换为整数，注意 IX 等减法形式。
+Scan right to left. Subtract a symbol smaller than its right neighbor.
+从右向左扫描。若符号小于右邻符号则减去该值。
+["XLII","MCDIX","III","IX","LVIII","MMMCMXCIX","D"]
+values = dict(
+    zip("IVXLCDM", [1, 5, 10, 50, 100, 500, 1000])
+)
+total = prev = 0
+for c in reversed(s):
+    v = values[c]
+    total += -v if v < prev else v
+    prev = v
+return total
+---
+int[] values = {1, 5, 10, 50, 100, 500, 1000};
+int total = 0, prev = 0;
+for (int i = s.length() - 1; i >= 0; i--) {
+    int v = values["IVXLCDM".indexOf(s.charAt(i))];
+    total += v < prev ? -v : v;
+    prev = v;
+}
+return total;
+
+@14|最长公共前缀|strings|longestCommonPrefix strs:T S|O(total characters)
+Given one or more strings, return the longest prefix shared by every string. It can be empty.
+给定至少一个字符串，返回所有字符串共有的最长前缀，可以为空。
+Compare one column at a time and stop at the first mismatch or end of a word.
+逐列比较，到达任意单词末尾或发现不同字符时停止。
+[["stone","storm","story"],["bat","dog"],["a"],["ab",""],["same","same"],["aa","a","aaa"]]
+for i, chars in enumerate(zip(*strs)):
+    if len(set(chars)) > 1:
+        return strs[0][:i]
+return min(strs, key=len)
+---
+String first = strs[0];
+for (int i = 0; i < first.length(); i++) {
+    for (String s : strs)
+        if (i == s.length()
+            || s.charAt(i) != first.charAt(i))
+            return first.substring(0, i);
+}
+return first;
+
+@20|有效的括号|stack|isValid s:S B|O(n)
+Check whether (), [] and {} close in the correct nested order. The input contains only bracket characters.
+判断三种括号 ()、[]、{} 是否按正确的嵌套顺序闭合。输入只含括号。
+Push the next expected closing bracket. Check both early closers and leftover openers.
+将期望的右括号压栈。检查提前出现的右括号与最后剩下的左括号。
+["([]{})","[(])","(","}","()[]{}","{{[]}}","(()))("]
+stack = []
+pairs = {"(": ")", "[": "]", "{": "}"}
+for ch in s:
+    if ch in pairs:
+        stack.append(pairs[ch])
+    elif not stack or stack.pop() != ch:
+        return False
+return not stack
+---
+Deque<Character> stack = new ArrayDeque<>();
+for (char c : s.toCharArray()) {
+    int i = "([{".indexOf(c);
+    if (i >= 0)
+        stack.push(")]}".charAt(i));
+    else if (stack.isEmpty() || stack.pop() != c)
+        return false;
+}
+return stack.isEmpty();
+
+@35|搜索插入位置|search|searchInsert nums:A target:I I|O(log n)
+In a strictly increasing array, return the target’s index or the position where inserting it preserves order.
+在严格递增数组中返回目标位置；若不存在，返回保持有序的插入位置。
+Keep a half-open search interval. Find the first value greater than or equal to the target.
+维护左闭右开的区间，寻找第一个大于等于目标的位置。
+[([1,4,7,9],5),([1,4,7],4),([2],0),([1],2),([-5,0,9],-5),([0,5],6)]
+lo, hi = 0, len(nums)
+while lo < hi:
+    mid = (lo + hi) // 2
+    if nums[mid] < target:
+        lo = mid + 1
+    else:
+        hi = mid
+return lo
+---
+int lo = 0, hi = nums.length;
+while (lo < hi) {
+    int mid = (lo + hi) >>> 1;
+    if (nums[mid] < target)
+        lo = mid + 1;
+    else
+        hi = mid;
+}
+return lo;
+
+@58|最后一个单词的长度|strings|lengthOfLastWord s:S I|O(n)
+Return the length of the last run of letters in a space-separated string containing at least one word.
+输入由空格和英文字母组成，至少有一个单词。求最后一段连续字母的长度。
+Skip trailing spaces before starting your count.
+从右向左跳过末尾空格，再开始计数。
+["a long weekend  ","hi"," X ","one  two","loop","  abc defgh "]
+return len(s.split()[-1])
+---
+int end = s.length();
+while (s.charAt(end - 1) == ' ')
+    end--;
+int i = end;
+while (i > 0 && s.charAt(i - 1) != ' ')
+    i--;
+return end - i;
+
+@69|整数平方根|search|mySqrt x:I I|O(log x)
+Compute the floor of the square root of a nonnegative 32-bit integer without exponentiation or root functions.
+不用幂运算或开方函数，求非负 32 位整数平方根的整数部分。
+Test mid × mid in a wide type. Keep the largest feasible candidate.
+用宽整数类型比较平方，记住满足条件的最大值。
+[26,81,0,1,2,2147395600,2147483647]
+lo, hi = 0, x
+while lo <= hi:
+    mid = (lo + hi) // 2
+    if mid * mid <= x:
+        lo = mid + 1
+    else:
+        hi = mid - 1
+return hi
+---
+long lo = 0, hi = x;
+while (lo <= hi) {
+    long mid = (lo + hi) / 2;
+    if (mid * mid <= x)
+        lo = mid + 1;
+    else
+        hi = mid - 1;
+}
+return (int) hi;
+
+@70|爬楼梯|dp|climbStairs n:I I|O(n)
+Count the ordered ways to climb n steps using moves of one or two steps. 1 ≤ n ≤ 45.
+每次可以上一级或两级台阶。求到达第 n 级的不同走法，1 ≤ n ≤ 45。
+A path ends in a single or double step. Keep only two preceding counts.
+最后一步要么走一级，要么走两级。保留前两项即可。
+[6,1,2,3,10,30,45]
+a, b = 1, 1
+for _ in range(1, n):
+    a, b = b, a + b
+return b
+---
+int a = 1, b = 1;
+for (int i = 1; i < n; i++) {
+    int next = a + b;
+    a = b;
+    b = next;
+}
+return b;
+
+@121|买卖股票的最佳时机|greedy|maxProfit prices:A I|O(n)
+Choose a day to buy and a later day to sell. Return the largest gain, or zero if skipping the trade is better.
+至多买卖一次股票，卖出日必须晚于买入日。求最大收益，可以不交易。
+Track the cheapest price already seen and the best profit if you sell today.
+维护此前最低价格，计算今天卖出可以得到的利润。
+[[8,3,5,2,9],[5,4,1],[1],[3,3],[0,9,0,14],[10,2,8,1,5]]
+low, best = prices[0], 0
+for price in prices:
+    best = max(best, price - low)
+    low = min(low, price)
+return best
+---
+int low = prices[0], best = 0;
+for (int p : prices) {
+    best = Math.max(best, p - low);
+    low = Math.min(low, p);
+}
+return best;
+
+@125|验证回文串|two|isPalindrome s:S B|O(n)
+Ignore ASCII punctuation and spaces and compare letters case-insensitively. Is the remaining alphanumeric sequence a palindrome?
+忽略 ASCII 非字母数字字符与字母大小写，判断剩余字符串是否为回文。
+Move both pointers inward and skip any characters you do not compare.
+双指针从两端向内移动，跳过不参与比较的字符。
+["Never odd or even!","sky","   ","0P","A!a","ab2ba","1-2"]
+clean = "".join(c.lower() for c in s if c.isalnum())
+return clean == clean[::-1]
+---
+int i = 0, j = s.length() - 1;
+while (i < j) {
+    if (!Character.isLetterOrDigit(s.charAt(i)))
+        i++;
+    else if (!Character.isLetterOrDigit(s.charAt(j)))
+        j--;
+    else if (Character.toLowerCase(s.charAt(i++))
+        != Character.toLowerCase(s.charAt(j--)))
+        return false;
+}
+return true;
+
+@136|只出现一次的数字|bits|singleNumber nums:A I|O(n) · O(1) space
+All values occur in pairs except one. Find that value in linear time and constant extra space.
+每个值都出现两次，只有一个值出现一次。在线性时间和常数额外空间内找出它。
+XOR cancels equal operands and leaves a number unchanged when combined with zero.
+相同数字异或后为零，任何数字与零异或保持不变。
+[[9,7,9],[3],[1,-5,1],[0,-2,-2],[6,8,7,6,8],[-1,0,0,-9,-1]]
+result = 0
+for n in nums:
+    result ^= n
+return result
+---
+int answer = 0;
+for (int x : nums)
+    answer ^= x;
+return answer;
+
+@169|多数元素|greedy|majorityElement nums:A I|O(n) · O(1) space
+Return the value appearing in more than half of the positions. Such a majority is guaranteed.
+返回出现次数超过数组长度一半的值，保证存在。
+Cancel a vote for the candidate when you see a different value. Replace it at zero votes.
+遇到不同元素时抵消一票，票数归零后重新选择候选值。
+[[4,2,4],[3,3,2,3],[0],[-1,2,-1],[1,2,1,2,1],[8,8,9,9,9]]
+votes = 0
+for x in nums:
+    if votes == 0:
+        candidate = x
+    votes += 1 if x == candidate else -1
+return candidate
+---
+int votes = 0, candidate = 0;
+for (int x : nums) {
+    if (votes == 0)
+        candidate = x;
+    votes += x == candidate ? 1 : -1;
+}
+return candidate;
+
+@217|存在重复元素|hash|containsDuplicate nums:A B|O(n)
+Decide whether at least two indices hold the same integer.
+判断是否有两个不同下标保存相同整数。
+A set stores distinct values. Compare its size or stop on a failed insertion.
+集合只保留不同值。可以比较长度，也可以在插入失败时提前返回。
+[[3,1,3],[1,2,3],[0],[-1,0,-1],[6,6,6],[11,-11,22]]
+return len(set(nums)) != len(nums)
+---
+Set<Integer> seen = new HashSet<>();
+for (int x : nums)
+    if (!seen.add(x))
+        return true;
+return false;
+
+@242|有效的字母异位词|hash|isAnagram s:S t:S B|O(n + m)
+Check whether two lowercase English strings contain the same letters with the same multiplicities.
+判断两个小写英文字符串中每个字母的出现次数是否一致。
+Compare frequency tables, not just sets of characters.
+比较字符频次表，仅比较字符集合会忽略重复次数。
+[("stone","notes"),("aab","abb"),("a","a"),("aa","a"),("tea","eat"),("xyz","xyw")]
+from collections import Counter
+
+return Counter(s) == Counter(t)
+---
+if (s.length() != t.length())
+    return false;
+int[] count = new int[26];
+for (char c : s.toCharArray())
+    count[c - 'a']++;
+for (char c : t.toCharArray())
+    if (--count[c - 'a'] < 0)
+        return false;
+return true;
+
+@704|二分查找|search|search nums:A target:I I|O(log n)
+Search an ascending array of distinct integers. Return the zero-based target index or −1.
+在严格递增的整数数组中查找目标。返回从零开始的下标，不存在时返回 −1。
+Discard the midpoint after comparing it. The interval must get smaller every iteration.
+比较后排除中点，确保每一步都缩小区间。
+[([-5,0,3,8],8),([1,4],2),([4],4),([3],-2),([-7,-2,9],-7),([0,1,2,9],2)]
+lo, hi = 0, len(nums) - 1
+while lo <= hi:
+    mid = (lo + hi) // 2
+    if nums[mid] == target:
+        return mid
+    if nums[mid] < target:
+        lo = mid + 1
+    else:
+        hi = mid - 1
+return -1
+---
+int lo = 0, hi = nums.length - 1;
+while (lo <= hi) {
+    int mid = (lo + hi) >>> 1;
+    if (nums[mid] == target)
+        return mid;
+    if (nums[mid] < target)
+        lo = mid + 1;
+    else
+        hi = mid - 1;
+}
+return -1;

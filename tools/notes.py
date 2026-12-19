@@ -1,0 +1,448 @@
+"""The first example explained, then a Java-to-Python detail for the hint tab."""
+
+# Each row contains the ID, an English / Chinese example and an English / Chinese porting note.
+NOTES = {
+    1: (
+        "Values 1 and 9 are at positions 1 and 2. Their sum is 10.",
+        "下标 1 和 2 处的值是 1 和 9，相加得到 10。",
+        "Use enumerate(nums) for index and value. Check key membership with 'in'. A stored index of 0 is a valid match even though it is falsy.",
+        "用 enumerate(nums) 同时取得下标和值。用 in 判断键是否存在，不能用下标的真假判断，因为下标 0 也有效。",
+    ),
+    9: (
+        "4554 has matching outer digits (4) and matching inner digits (5).",
+        "4554 的外层数字同为 4，内层数字同为 5。",
+        "Use x // 10 for a positive integer. In Python, x / 10 produces a float. Handle negative numbers before removing digits.",
+        "正整数去掉末位用 x // 10。Python 中 x / 10 会得到浮点数。先排除负数，再处理各位数字。",
+    ),
+    13: (
+        "XL contributes 50 − 10 and II contributes 2.",
+        "XL 表示 50 − 10，II 再加 2。",
+        "Python indexes a string directly. A one-character str such as s[i] works as a dictionary key in place of Java's char.",
+        "Python 可以直接用 s[i] 访问字符串，得到长度为 1 的 str，可像 Java 的 char 一样用作字典键。",
+    ),
+    14: (
+        "The three words agree through “sto”. The next letters are n, r and r.",
+        "三个单词的前三个字母均为 sto，第四个字母分别是 n、r、r。",
+        "Python's word[:i] and Java's word.substring(0, i) both exclude the character at index i. Remember that slicing creates a result string.",
+        "word[:i] 和 Java 的 word.substring(0, i) 都不包含位置 i 的字符。切片需要生成结果字符串。",
+    ),
+    20: (
+        "The square and curly pairs both close while the outer round pair is still open.",
+        "方括号和花括号分别配对后，最外层的圆括号才闭合。",
+        "A Python list works like a Java stack. append pushes and pop removes the last element. Check the stack before popping.",
+        "Python 列表可充当栈。append 入栈，pop 弹出最后一项。弹栈前先判空。",
+    ),
+    35: (
+        "5 fits between 4 and 7, just before the item currently at index 2.",
+        "5 位于 4 和 7 之间，应插到原下标 2 的位置。",
+        "bisect_left returns an insertion index directly, even when the target is absent. Compare it with the negative result encoding used by Arrays.binarySearch.",
+        "bisect_left 在目标不存在时也直接给出插入下标。对比 Arrays.binarySearch 在未命中时返回的负数编码。",
+    ),
+    58: (
+        "The two trailing spaces are skipped. “weekend” contains seven letters.",
+        "跳过末尾的两个空格，最后一个词 weekend 有 7 个字母。",
+        "Python's split() collapses runs of whitespace. split(' ') preserves empty parts, so its last element can be empty.",
+        "Python 的 split() 会合并连续空白。split(' ') 会保留空项，最后一项可能是空串。",
+    ),
+    69: (
+        "5² = 25 ≤ 26 and 6² = 36 > 26, so the floor is 5.",
+        "5² = 25 ≤ 26，6² = 36 > 26，向下取整得到 5。",
+        "Java int multiplication can overflow before comparison. Widen an operand to long first. Python integers grow as needed.",
+        "Java 的 int 相乘可能在比较前就溢出，先把一个操作数转为 long。Python 整数会自动扩展。",
+    ),
+    70: (
+        "There are 8 ways to reach step 5 and 5 ways to reach step 4. One final move gives 8 + 5 routes.",
+        "到第 5 阶有 8 种，到第 4 阶有 5 种。分别再走一步或两步，共 8 + 5 种。",
+        "In a, b = b, a + b, Python evaluates both values before reassigning either variable. Java needs to keep one old value temporarily.",
+        "在 a, b = b, a + b 中，Python 会先计算两个右值再赋值。Java 需要暂存一个旧值。",
+    ),
+    121: (
+        "Buying at 2 on day 4 and selling at 9 on day 5 yields 7.",
+        "第 4 天以 2 买入，第 5 天以 9 卖出，利润为 7。",
+        "Python can start a running minimum at float('inf') or the first price. Try both and check which one needs a nonempty input.",
+        "Python 可用 float('inf') 或首日价格初始化最低价。比较哪种写法要求输入非空。",
+    ),
+    125: (
+        "After normalization, “neveroddoreven” is unchanged when reversed.",
+        "清理后得到 neveroddoreven，倒序后仍然相同。",
+        "str.isalnum() and str.lower() replace Character helpers here. A slice with step −1 creates a reversed copy.",
+        "这里用 str.isalnum() 和 str.lower() 替代 Character 工具方法。步长为 −1 的切片会复制出逆序字符串。",
+    ),
+    136: (
+        "The two 9s cancel each other, leaving 7.",
+        "两个 9 相互抵消，只剩下 7。",
+        "Both languages use ^ for bitwise XOR. The cancellation still works for negative Python integers, whose bit width is unbounded.",
+        "两种语言都用 ^ 表示按位异或。即使 Python 整数位宽不固定，负数成对异或也会抵消。",
+    ),
+    169: (
+        "4 occupies two of three positions, more than half.",
+        "4 占了 3 个位置中的 2 个，超过一半。",
+        "Compare integer values with ==. Python's is checks object identity and may accidentally seem to work for small integers.",
+        "比较整数用 ==。Python 的 is 判断是否为同一对象，对小整数可能碰巧得到预期结果。",
+    ),
+    217: (
+        "The value 3 occurs at positions 0 and 2.",
+        "下标 0 和 2 处都是 3。",
+        "Java Set.add reports whether the set changed. Python set.add returns None, so test membership before insertion.",
+        "Java 的 Set.add 会返回集合是否变化，Python 的 set.add 返回 None，因此需要先判断成员关系。",
+    ),
+    242: (
+        "Both words contain exactly one each of s, t, o, n and e.",
+        "两个单词中 s、t、o、n、e 都各出现一次。",
+        "collections.Counter builds a frequency map from an iterable. To port a 26-slot Java array, index with ord(c) − ord('a').",
+        "collections.Counter 可直接统计可迭代对象的频次。移植 Java 的 26 槽数组时，用 ord(c) − ord('a') 计算下标。",
+    ),
+    704: (
+        "The last element is 8. The four positions are numbered 0 through 3.",
+        "末尾元素为 8，四个位置的下标依次是 0 到 3。",
+        "After bisect_left, verify that the position is in range and holds the target. The short-circuiting and operator protects the lookup.",
+        "bisect_left 之后还要验证下标有效且值相等。用 and 的短路特性避免越界访问。",
+    ),
+}
+
+NOTES.update(
+    {
+        3: (
+            "After the second a, the longest valid span is “bcaef”, with five different characters.",
+            "遇到第二个 a 后，最长无重复片段是 bcaef，共 5 个字符。",
+            "Python's last.get(c, -1) plays the role of getOrDefault. Clamp the left boundary so an old occurrence never moves it backwards.",
+            "Python 的 last.get(c, -1) 对应 getOrDefault。用最大值限制左边界，避免旧记录使其倒退。",
+        ),
+        11: (
+            "Positions 0 and 4 are four units apart. The shorter wall is 4 high, giving 4 × 4 = 16.",
+            "下标 0 与 4 的墙相距 4，较短的墙高 4，容量为 4 × 4 = 16。",
+            "Python has no ++ or -- updates. Use += 1 or -= 1 after computing the current width.",
+            "Python 没有自增、自减运算符。算出当前宽度后，再用 += 1 或 -= 1 移动指针。",
+        ),
+        15: (
+            "−2 pairs with 0 and 2, or with both copies of 1. Reordering the same three values adds no new triple.",
+            "−2 可以搭配 0 和 2，也可以搭配两个 1。同一组三个数重新排序不产生新解。",
+            "Like Arrays.sort, nums.sort() changes its input. sorted(nums) gives an independent list, which is useful if the original order matters later.",
+            "和 Arrays.sort 一样，nums.sort() 原地修改输入。若后续还需要原顺序，就用 sorted(nums) 得到新列表。",
+        ),
+        17: (
+            "2 maps to abc and 4 to ghi. Each of the three first letters has three possible partners.",
+            "2 对应 abc，4 对应 ghi。三个首字母各有三种搭配，共 9 种。",
+            "A Python comprehension can express a nested loop. Put the partial word loop first and the new letter loop second to preserve keypad order.",
+            "可以用列表推导式表达嵌套循环。先遍历已有前缀，再遍历新字母，就能保持按键顺序。",
+        ),
+        22: (
+            "Two pairs can be nested, (()), or adjacent, ()(). A closing bracket can never outnumber openings in a prefix.",
+            "两对括号可以嵌套 (()) 或并列 ()()。任何前缀中右括号数都不能超过左括号数。",
+            "A nested Python function can capture the results list. Calling append mutates that list and needs no nonlocal declaration.",
+            "Python 内部函数可以捕获结果列表。调用 append 是修改列表内容，无需声明 nonlocal。",
+        ),
+        33: (
+            "The rotated array has two increasing pieces, [6, 8] and [1, 3, 5]. The target lies at position 3.",
+            "旋转后得到 [6, 8] 和 [1, 3, 5] 两个递增段。目标值 3 在下标 3。",
+            "Write lo_value <= target < mid_value as a chained comparison in Python. In Java, the same condition needs two comparisons joined by &&.",
+            "Python 可以连写 lo_value <= target < mid_value。相同的条件在 Java 中需要用 && 连接两个比较。",
+        ),
+        34: (
+            "The first 3 is at index 1. The next larger number starts at 4, so the last 3 is at index 3.",
+            "第一个 3 的下标是 1，下一个较大值从下标 4 开始，最后一个 3 的下标因此是 3。",
+            "bisect_right points past the equal range. Subtract 1 for an inclusive endpoint, then check that the range actually contains a match.",
+            "bisect_right 指向相等区间之后的位置。减 1 得到闭区间右端点，还要判断是否真的命中。",
+        ),
+        45: (
+            "One shortest route uses indices 0 → 1 → 3 → 4. After two moves the furthest reachable index is 3.",
+            "一条最短路径的下标为 0 → 1 → 3 → 4。两次跳跃最远只能到下标 3。",
+            "range(len(nums) - 1) visits every possible takeoff point and excludes the destination. A one-element input produces an empty range.",
+            "range(len(nums) - 1) 遍历所有可能的起跳点，排除终点。数组只有一个元素时循环为空。",
+        ),
+        49: (
+            "“eat” and “tea” share aet after sorting. “arc” and “car” share acr. “ant” stands alone.",
+            "eat 和 tea 排序后都是 aet，arc 和 car 都是 acr，ant 单独成组。",
+            "Java's computeIfAbsent is handy for grouping. A Python defaultdict(list) creates a fresh list on each missing-key lookup. Use immutable keys.",
+            "Java 常用 computeIfAbsent 分组。Python 的 defaultdict(list) 在首次访问缺失键时创建独立列表。键要用不可变对象。",
+        ),
+        53: (
+            "The middle segment [2, −1, 5] totals 6. Including either outside value would reduce the sum.",
+            "中间一段 [2, −1, 5] 的和为 6。向两侧扩展都会使和减小。",
+            "Python's max compares candidate sums directly. Initialize with a real element so an all-negative input cannot accidentally choose the empty segment.",
+            "Python 的 max 可以直接比较候选和。用真实元素初始化，避免在全负数数组中误选空段。",
+        ),
+        55: (
+            "From index 0, jump to 2, then jump to 4. Landing on either intervening zero would stall.",
+            "从下标 0 跳到 2，再跳到 4。若落到中间任何一个 0 就无法继续。",
+            "enumerate pairs each index with its jump limit. Test whether the index is reachable before using the limit, even when the loop visits every item.",
+            "enumerate 同时给出下标和跳跃上限。循环虽能访问所有元素，使用上限之前仍需确认该下标可达。",
+        ),
+        56: (
+            "[1, 3] touches [3, 7], which overlaps [5, 9]. Together they cover [1, 9].",
+            "[1, 3] 与 [3, 7] 相接，后者又与 [5, 9] 重叠，合起来覆盖 [1, 9]。",
+            "Python compares lists lexicographically, so sorted(intervals) orders by start then end. Copy a row before changing it if the input must stay intact.",
+            "Python 按字典序比较列表，因此 sorted(intervals) 先按起点再按终点排序。若需保留输入，修改前先复制该行。",
+        ),
+        62: (
+            "Every route has two downward and three rightward moves. Choosing two of five positions for the downward moves gives 10.",
+            "每条路都要向下 2 步、向右 3 步。在 5 个位置中选 2 个向下，共 10 种。",
+            "Java initializes each cell in a new matrix independently. In Python, [[0] * n] * m repeats the same row object. Create rows with a comprehension.",
+            "Java 新建矩阵的各行独立。Python 中 [[0] * n] * m 会重复引用同一行，应用列表推导式逐行创建。",
+        ),
+        64: (
+            "Go down first, then right twice. The visited values add up to 2 + 1 + 2 + 4 = 9.",
+            "先下再向右两次，经过的格子之和为 2 + 1 + 2 + 4 = 9。",
+            "At column 0, dp[j - 1] would read the last entry in Python. Guard the boundary explicitly when porting a Java grid loop.",
+            "第 0 列的 dp[j - 1] 在 Python 中会读到最后一项。移植 Java 网格循环时要显式处理左边界。",
+        ),
+        72: (
+            "Deleting r turns “cart” into “cat”. The two words differ, so zero operations cannot work.",
+            "从 cart 中删除 r 就得到 cat。原字符串不同，因此至少需要一次操作。",
+            "Python's min accepts three candidate costs in one call. When reusing one row, save the old diagonal before overwriting it.",
+            "Python 的 min 可以一次比较三个代价。复用一行时，覆盖之前要留住旧的对角元素。",
+        ),
+        79: (
+            "Follow the top row A → B, go down to C, then left to D. Every cell is used once.",
+            "先沿第一行从 A 到 B，再向下到 C，最后向左到 D。每个格子只用一次。",
+            "Python permits negative indices. Check 0 <= row < rows and 0 <= col < cols before touching a board cell, or a path could wrap around.",
+            "Python 允许负下标。访问前要检查行列的上下界，否则路径可能从边缘跳到另一侧。",
+        ),
+        91: (
+            "The five splits are 1·1·2·3, 11·2·3, 1·12·3, 1·1·23 and 11·23.",
+            "五种切分为 1·1·2·3、11·2·3、1·12·3、1·1·23、11·23。",
+            "For a two-character digit string, '10' <= pair <= '26' is a valid Python comparison. Equal lengths make lexical order match numeric order.",
+            "对长度为 2 的数字串，可以用 '10' <= pair <= '26' 比较。位数相同使字典序与数值顺序一致。",
+        ),
+        128: (
+            "The values 1, 2, 3 and 4 all occur, even though they are scattered across the array.",
+            "1、2、3、4 虽然位置分散，但都在数组中，因此可组成长度为 4 的连续序列。",
+            "Build set(nums) once. A membership check in a Python list is linear, while a set has average constant lookup time like HashSet.",
+            "只需构建一次 set(nums)。Python 列表成员查找是线性的，集合与 HashSet 类似，平均查找时间为常数。",
+        ),
+        139: (
+            "The dictionary covers the entire string as lab + co + de. No letters are left over.",
+            "词典可以用 lab + co + de 覆盖整个字符串，不留下任何字母。",
+            "Python string slices take time proportional to their length. Limit the word lengths examined before testing membership in a set.",
+            "Python 字符串切片耗时与切片长度相关。用集合查询之前，先限定要尝试的单词长度。",
+        ),
+        152: (
+            "The two negative factors make the full product positive. (−2) × 3 × (−4) = 24.",
+            "两个负因数使整段乘积为正数，(−2) × 3 × (−4) = 24。",
+            "Tuple assignment can update the minimum and maximum from the same old pair. Two separate assignments can accidentally reuse a new value.",
+            "用元组赋值可让最小值和最大值基于同一组旧值更新。分两句赋值可能误用刚更新的结果。",
+        ),
+        153: (
+            "The increasing order breaks between 9 and 1. The element after that drop is the minimum.",
+            "从 9 到 1 处递增顺序被打断，下降点之后的元素就是最小值。",
+            "Prefer integer bounds over recursive list slices. Python copies each slice, which can turn logarithmic search into linear work.",
+            "优先传递整数边界。Python 的列表切片会复制元素，递归切片可能让对数查找变成线性工作量。",
+        ),
+        198: (
+            "Taking both end rewards yields 5 + 5 = 10. They are separated by two positions.",
+            "取两端的奖励得到 5 + 5 = 10，它们中间隔着两个位置。",
+            "Use two rolling totals. Python can update both in a single assignment, and the right-hand side reads the previous totals.",
+            "保留两个滚动总值。Python 可以在一个赋值语句中同时更新它们，右侧读取的是原来的值。",
+        ),
+        200: (
+            "Three land cells form an L on the left. The top-right cell touches that island only diagonally, so it is separate.",
+            "左侧三个陆地格组成 L 形。右上角陆地只与它斜向相邻，因此是独立岛屿。",
+            "An explicit stack of (row, col) tuples avoids Python's recursion limit. Compare grid entries with the string '1', not the number 1.",
+            "用存放 (行, 列) 元组的显式栈可避开 Python 递归深度限制。网格中陆地的类型是字符串 '1'。",
+        ),
+        207: (
+            "Course 0 unlocks both 1 and 2. The order 0 → 2 → 1 satisfies every dependency.",
+            "课程 0 为课程 1 和 2 解锁。按 0 → 2 → 1 的顺序即可满足所有要求。",
+            "collections.deque offers append and popleft for a queue. Python list.pop(0) shifts every remaining item on each removal.",
+            "用 collections.deque 的 append 和 popleft 实现队列。列表的 pop(0) 每次都要移动后面所有元素。",
+        ),
+        215: (
+            "The descending order starts with 7, 4, 4. The second entry is 4.",
+            "降序排列的前三项是 7、4、4，所以第 2 大是 4。",
+            "Python's heapq uses a list as a min-heap. Read heap[0] to peek, and use heappushpop to keep a fixed number of large values.",
+            "Python 的 heapq 用列表表示小顶堆。heap[0] 查看堆顶，heappushpop 可用于保留固定数量的较大值。",
+        ),
+        238: (
+            "For each answer leave out one position. The remaining products are 3 × 4, 2 × 4 and 2 × 3.",
+            "每次去掉一个位置，剩余乘积依次是 3 × 4、2 × 4、2 × 3。",
+            "range(n - 1, -1, -1) includes index 0. This is the Python counterpart of a Java loop that continues while i >= 0.",
+            "range(n - 1, -1, -1) 会访问下标 0，对应 Java 循环条件 i >= 0。",
+        ),
+        300: (
+            "One valid choice is 1 → 2 → 4 → 6. Skipping 5 allows the smaller 2 to extend through 4.",
+            "可选择 1 → 2 → 4 → 6。跳过 5 后就可以接上更小的 2，再延伸到 4。",
+            "bisect_left finds the first tail at least as large as the new value. Replace that tail in place. Inserting shifts the rest of the list.",
+            "bisect_left 找到首个大于等于当前值的末尾元素。原地替换即可，插入操作会移动后面的元素。",
+        ),
+        322: (
+            "Two 3s make 6. Starting with a 4 would require two more 1s, so taking the largest coin first loses here.",
+            "两个 3 可以凑出 6。先取面额 4 还需要两个 1，所以这里优先取最大面额并非最优。",
+            "amount + 1 is an integer sentinel above every feasible count. It keeps the Python table integral and avoids an overflow-prone Java MAX_VALUE + 1.",
+            "amount + 1 大于所有可行方案的硬币数。它能让 Python 表中保持整数，也能避开 Java 中 MAX_VALUE + 1 溢出的问题。",
+        ),
+        416: (
+            "The total is 22. One group is [11] and the other is [1, 5, 5]. Both sum to 11.",
+            "总和为 22，可以分成 [11] 与 [1, 5, 5]，每组之和都是 11。",
+            "When updating a Boolean table in place, range(target, x - 1, -1) includes x. Moving backwards prevents counting the current item twice.",
+            "原地更新布尔表时，range(target, x - 1, -1) 包含 x。倒序更新可避免重复使用当前元素。",
+        ),
+        560: (
+            "Both length-two segments sum to 2. They overlap at the middle 1 and both count.",
+            "两个长度为 2 的片段之和都是 2。它们共享中间的 1，但都要计入答案。",
+            "A Counter returns zero for a missing key. Seed it with {0: 1} to include the empty prefix before the first element.",
+            "Counter 查询缺失键默认返回 0。初始放入 {0: 1}，这样就算上了首元素前的空前缀。",
+        ),
+        739: (
+            "The later 70 ties the first day. Only 75 is warmer, four days after the first 70.",
+            "后面的 70 与首日温度相同。直到四天后的 75 才真正更暖。",
+            "Store indices in a Python list and inspect stack[-1] before popping. Distances come from index differences, so storing only temperatures loses information.",
+            "用列表存下标，弹栈前用 stack[-1] 查看栈顶。天数要用下标差计算，因此只存温度会丢失信息。",
+        ),
+        875: (
+            "At speed 5 the piles take 1 + 2 + 3 = 6 hours. At speed 4 they take 1 + 3 + 3 = 7.",
+            "速度为 5 时耗时 1 + 2 + 3 = 6 小时。速度为 4 时需要 1 + 3 + 3 = 7 小时。",
+            "For positive values, (pile + k - 1) // k rounds up. Python can sum these values exactly. In Java, use a long for the accumulated hours.",
+            "正整数向上取整可写成 (pile + k - 1) // k。Python 可以精确求和，Java 的总小时数要用 long。",
+        ),
+    }
+)
+
+
+NOTES.update(
+    {
+        4: (
+            "The middle values are 2 and 5. They straddle the cut between [1, 2] and [5, 8], so their mean is 3.5.",
+            "从 [1, 2] 和 [5, 8] 之间切开，中间两个数为 2 和 5，平均值是 3.5。",
+            "Use // for partition indices and / for the final mean. In Java, promote one number to double before adding to avoid overflow and integer division.",
+            "切分下标用 //，最终平均值用 /。在 Java 中，先将一个数转为 double 再相加，可避免溢出与整数除法。",
+        ),
+        10: (
+            "c* consumes nothing, a* consumes both a characters and the final b matches exactly.",
+            "c* 匹配空串，a* 匹配两个 a，最后的 b 正好匹配。",
+            "Python's @lru_cache(None) can memoize pairs of integer indices. Nest the helper inside the method so cached answers belong to one input.",
+            "用 @lru_cache(None) 缓存下标对。将辅助函数放在方法内部，让缓存只属于当前输入。",
+        ),
+        32: (
+            "The initial () is valid, as is the following (()()). Their concatenation uses all eight characters.",
+            "开头的 () 和随后出现的 (()()) 都是合法片段，拼接后恰好用完 8 个字符。",
+            "With a list used as a stack, stack[-1] means the last element. A stored value of −1 can serve as the position before the string begins.",
+            "列表作为栈时，stack[-1] 指最后一个元素。栈里存储的数值 −1 则可以表示字符串开始前的位置。",
+        ),
+        41: (
+            "1 and 2 are present, but 3 is missing. The negative value contributes no positive candidate.",
+            "1 和 2 都存在，3 缺失。负数不会占据正整数的位置。",
+            "Save the destination index before swapping. Python assigns multiple targets from left to right, so an index expression can observe the first write.",
+            "交换之前先保存目标下标。Python 多目标赋值按从左到右写入，后面的下标表达式可能读到刚写入的新值。",
+        ),
+        42: (
+            "The four inner bars hold 3, 4, 1 and 3 units. The left wall limits the water level to 4, giving 11 in total.",
+            "四根内部柱子上方分别存了 3、4、1、3 格水。左侧墙把水位限制在 4，总量为 11。",
+            "Java height[l++] reads the old position and then advances. In Python, add the water at height[l] first and increment l on the next line.",
+            "Java 的 height[l++] 先读取旧位置再移动。Python 需要先计算 height[l] 处的积水，再在下一行给 l 加一。",
+        ),
+        44: (
+            "The a and c match the ends. The star covers the single b in between.",
+            "a 和 c 分别匹配两端，中间的星号匹配单个 b。",
+            "Python lists are mutable. When advancing a DP row, use a new list or copy the old one with row.copy(). Assigning another name keeps the same list.",
+            "Python 列表是可变对象。推进一行状态时，新建列表或用 row.copy() 复制。只换变量名仍会引用原列表。",
+        ),
+        52: (
+            "Reading columns from top row to bottom, the two one-based placements are [2, 4, 1, 3] and [3, 1, 4, 2]. They mirror each other.",
+            "从上到下记录每行皇后的列号，从 1 开始，两种摆法为 [2, 4, 1, 3] 和 [3, 1, 4, 2]，互为镜像。",
+            "If you represent available columns with bits, mask the result of ~ back to n bits. Python's complement extends beyond a fixed machine word.",
+            "用位表示可用列时，对 ~ 的结果再用掩码保留低 n 位。Python 的按位取反没有固定字长。",
+        ),
+        76: (
+            "Both required A characters occur together. The two-character window “AA” already has the minimum possible length.",
+            "两个必需的 A 恰好相邻，长度为 2 的 AA 已达到最短可能长度。",
+            "A Counter can keep signed deficits, including surplus letters with negative counts. Avoid Counter subtraction here because it drops nonpositive counts.",
+            "Counter 能记录带符号的缺口，负数表示有多余字符。直接使用两个 Counter 相减会丢弃非正计数。",
+        ),
+        84: (
+            "The adjacent bars of heights 5 and 6 support a rectangle two units wide and five units high.",
+            "相邻的 5 和 6 两根柱子可以支撑宽 2、高 5 的矩形。",
+            "A virtual zero at the end flushes the stack. Iterating one extra index avoids mutating the caller's list with append(0).",
+            "末尾放一个虚拟的 0 可以清空剩余栈。多遍历一个下标，就不必用 append(0) 修改调用者的列表。",
+        ),
+        85: (
+            "The bottom two rows each begin with two ones. Those four cells form a 2 × 2 rectangle.",
+            "最后两行都以两个 1 开头，四个格子合成一个 2 × 2 矩形。",
+            "Each matrix entry is a string. Python treats both '0' and '1' as true, so test equality with '1' before increasing a column height.",
+            "矩阵元素是字符串。Python 中 '0' 和 '1' 的真值都为真，增加柱高前要显式判断是否等于 '1'。",
+        ),
+        115: (
+            "A subsequence ending at the first g has one possible prefix ba. Ending at the second g allows four more prefixes.",
+            "以第一个 g 结尾时，前面只有一种 ba。以第二个 g 结尾时，前面还有四种 ba，共五种。",
+            "Python integers can hold very large intermediate counts. With a rolling table, visit target positions in reverse so one source character is used at most once.",
+            "Python 整数可容纳很大的中间计数。滚动更新时倒序遍历目标位置，保证一个源字符最多使用一次。",
+        ),
+        123: (
+            "Buy at 0 and sell at 3, then buy at 1 and sell at 4. Each completed trade earns 3.",
+            "以 0 买入、3 卖出，再以 1 买入、4 卖出。每次交易都赚 3。",
+            "Keep names for the two holding states and two cash states. Python can unpack four new values in one assignment if all transitions use yesterday's values.",
+            "给两种持仓和两种现金状态分别命名。若转移都使用前一天的值，Python 可以用一次解包赋值更新四项。",
+        ),
+        127: (
+            "One shortest chain is hit → hot → dot → dog → cog. Its four changes visit five words.",
+            "一条最短路径是 hit → hot → dot → dog → cog。四次变换共经过五个单词。",
+            "Java Set.remove returns a boolean. Python set.remove raises KeyError when absent. Check membership first and mark a word visited as soon as it is queued.",
+            "Java 的 Set.remove 返回布尔值。Python 的 set.remove 遇到缺失键会抛出 KeyError，先判存在，入队时立即标记已访问。",
+        ),
+        135: (
+            "Give [2, 1, 2] candies. Both outer children outrank the middle child and each needs one more candy.",
+            "分配 [2, 1, 2] 颗糖。两侧孩子的评分都高于中间孩子，所以两边各需要多一颗。",
+            "Use range(n - 2, -1, -1) for the return pass. Starting at n - 2 guarantees that the right neighbor exists.",
+            "返程用 range(n - 2, -1, -1)。从 n - 2 开始能保证右邻居存在。",
+        ),
+        154: (
+            "The minimum is 1 at index 2. Equal end values alone give no clue to which half contains it.",
+            "最小值 1 位于下标 2。两端相等时，仅靠端点无法判断它在哪一半。",
+            "When midpoint and right values tie, shrink the right boundary by one. Python's list.remove(value) would instead remove the first matching value and shift elements.",
+            "中点和右端值相等时，让右边界减一。Python 的 list.remove(value) 会删除第一个匹配值并移动元素。",
+        ),
+        174: (
+            "Start at 7 and move right, right, down, down. Health becomes 5, 2, 5, 6 and finally 1. Starting at 6 fails on that route.",
+            "初始生命值为 7，按右、右、下、下前进，生命值依次变为 5、2、5、6、1。这条路线从 6 开始就会失败。",
+            "Use float('inf') for unreachable neighbors and an integer 1 for the virtual exit. Keep the final answer an integer even if a sentinel is a float.",
+            "不可达邻格可以用 float('inf')，虚拟出口则设为整数 1。即使使用了浮点哨兵，最终答案也应为整数。",
+        ),
+        188: (
+            "The trades 2 → 4 and 1 → 7 earn 2 and 6. The two holding periods do not overlap.",
+            "先从 2 到 4 赚 2，再从 1 到 7 赚 6。两段持仓时间没有重叠。",
+            "Python list multiplication works well for repeated immutable starting balances. Give the cash and holding arrays separate list objects.",
+            "Python 列表乘法适用于重复的不可变初值。现金数组与持仓数组要分别创建独立的列表对象。",
+        ),
+        239: (
+            "The four windows are [4, 2], [2, 7], [7, 3] and [3, 5]. The value 7 wins twice.",
+            "四个窗口为 [4, 2]、[2, 7]、[7, 3] 和 [3, 5]。其中 7 连续两次成为最大值。",
+            "Use collections.deque like Java's ArrayDeque. popleft removes an expired index, while pop removes a weaker candidate at the back.",
+            "用 collections.deque 对应 Java 的 ArrayDeque。popleft 移除过期下标，pop 移除队尾较弱的候选值。",
+        ),
+        312: (
+            "Burst the values 1, 5, 3, 8 in that order. The changing neighbors yield 15 + 120 + 24 + 8 = 167.",
+            "按 1、5、3、8 的顺序戳破。邻居不断变化，依次得分 15 + 120 + 24 + 8 = 167。",
+            "Build padded values with [1] + nums + [1]. When choosing the last balloon between two boundaries, range(left + 1, right) excludes both boundaries.",
+            "用 [1] + nums + [1] 补上边界。选择区间内最后戳破的气球时，range(left + 1, right) 恰好排除两端。",
+        ),
+        329: (
+            "Start at the bottom middle. Move left, up and up again for the path 1 → 2 → 6 → 9.",
+            "从底行中间出发，向左、向上、再向上，得到路径 1 → 2 → 6 → 9。",
+            "An iterator using yield can generate valid neighbors on demand. In a layered traversal, range(len(queue)) freezes the current layer size before new arrivals.",
+            "用 yield 按需生成有效邻居。分层遍历时，range(len(queue)) 在新元素入队之前就固定了本层大小。",
+        ),
+        354: (
+            "Nest [2, 3] inside [5, 4], then inside [6, 7]. The other width-6 envelope cannot add a layer.",
+            "把 [2, 3] 放进 [5, 4]，再放进 [6, 7]。另一个宽度也是 6 的信封不能再套一层。",
+            "Python's key=lambda e: (e[0], -e[1]) sorts equal widths by decreasing height. This prevents equal-width envelopes from extending an increasing height chain.",
+            "Python 的排序键 (宽度, -高度) 让同宽信封按高度降序排列，避免相同宽度被计入递增高度链。",
+        ),
+        410: (
+            "Split after 5. The two sums are 14 and 18. A cap of 17 would force [7, 2, 5], [10] and [8] into three parts.",
+            "在 5 后切分，两段和为 14 与 18。若上限是 17，就必须分成 [7, 2, 5]、[10]、[8] 三段。",
+            "Python's sum(nums) gives an exact upper bound, while Java may need long for large sums. Use // so each trial cap stays integral.",
+            "Python 的 sum(nums) 给出精确上界。Java 遇到大总和时可能需要 long。用 // 让每次尝试的上限保持整数。",
+        ),
+        862: (
+            "The entire segment totals 3. Either shorter pair sums to 1, and neither 2 alone reaches the threshold.",
+            "整段的和为 3，两个长度为 2 的片段和都为 1，单独的 2 也不够。",
+            "The prefix sum may exceed a 32-bit int. Java uses long, while Python can store each (index, sum) pair directly in a deque.",
+            "前缀和可能超出 32 位整数。Java 要用 long，Python 可以把 (下标, 前缀和) 元组直接放进双端队列。",
+        ),
+        1312: (
+            "Insert d after the first m and b after a to obtain “mdbabdm”. The original letters stay in order.",
+            "在首个 m 后插入 d，在 a 后插入 b，得到 mdbabdm，原有字符顺序保持不变。",
+            "With a one-dimensional table, keep a temporary copy of the old diagonal. Python's parallel assignment lets you save an old entry as you replace it.",
+            "使用一维表时，暂存上一轮的对角线值。Python 的并行赋值可以在替换某一项的同时保存它的旧值。",
+        ),
+    }
+)

@@ -1,0 +1,159 @@
+import os
+import sys
+import tempfile
+import time
+from pathlib import Path
+from unittest.mock import patch
+import unittest
+from PyQt5.QtCore import Qt
+from PyQt5.QtTest import QTest
+from PyQt5.QtWidgets import QApplication, QDialog, QPushButton
+
+from lab.window import Lab, create_app
+from lab.lessons import LESSONS
+
+
+def wait_for(w, timeout=18):
+    start = time.monotonic()
+    while w.jobs:
+        if time.monotonic() - start > timeout:
+            raise AssertionError("Code worker timed out")
+        QTest.qWait(20)
+    QApplication.processEvents()
+
+
+class Desktop(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or create_app()
+        if os.getenv("LAB_BINARY"):
+            cls.bin = patch.object(sys, "executable", str(Path(os.getenv("LAB_BINARY")).resolve()))
+            cls.frozen = patch.object(sys, "frozen", True, create=True)
+            cls.bin.start()
+            cls.frozen.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        if os.getenv("LAB_BINARY"):
+            cls.bin.stop()
+            cls.frozen.stop()
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.w = Lab(self.tmp.name)
+        self.w.setAttribute(Qt.WA_DontShowOnScreen)
+        self.w.show()
+        self.app.processEvents()
+
+    def tearDown(self):
+        self.w.close()
+        self.app.processEvents()
+        self.tmp.cleanup()
+
+    def test_open_with_real_examples_and_step(self):
+        w = self.w
+        self.assertEqual(w.track.value(), 10)
+        self.assertEqual(w.edits["java"].marker, 6)
+        self.assertEqual(w.edits["python"].marker, 5)
+        w.forward_btn.click()
+        self.assertIn("12", w.vars["python"].toPlainText())
+        w.sync.click()
+        self.assertEqual(w.track.maximum(), 18)
+        self.assertFalse(w.edits["python"].marker)
+        w.sync.click()
+        self.assertEqual(w.track.maximum(), 17)
+        w.rewind.click()
+        w.go.click()
+        QTest.qWait(670)
+        self.assertGreater(w.track.value(), 0)
+        w.stop()
+
+    def test_playground_shared_input(self):
+        w = self.w
+        w.modes[2].click()
+        w.replace(
+            "java",
+            'import java.util.*;\npublic class Main {\n public static void main(String[] args) {\n String text = new Scanner(System.in).nextLine();\n System.out.println(text + "!");\n }\n}',
+        )
+        w.replace("python", 'text = input()\nprint(text + "!")')
+        w.stdin = "你好，Lab\n"
+        w.start.click()
+        wait_for(w)
+        for k in ["java", "python"]:
+            self.assertFalse(w.results[k]["error"], w.results[k])
+            self.assertEqual(w.results[k]["output"], "你好，Lab!\n")
+        self.assertIn("match", w.compare.text())
+        w.replace("python", "print(3)")
+        w.single["python"].click()
+        wait_for(w)
+        self.assertIn("Diff", w.compare.text())
+
+    def test_syntax_feedback(self):
+        w = self.w
+        w.replace("java", "class Main {\n int x = ;\n}")
+        w.replace("python", "print('a')\nprint(2/0)")
+        w.run()
+        wait_for(w)
+        self.assertEqual(w.edits["java"].marker, 2)
+        self.assertEqual(w.edits["python"].marker, 2)
+        self.assertIn("ZeroDivisionError", w.results["python"]["error"])
+
+    def test_practice_and_progress(self):
+        w = self.w
+        w.challenge.click()
+        self.assertIn("pass", w.edits["python"].toPlainText())
+        w.run_one("python")
+        wait_for(w)
+        self.assertEqual(w.passed, set())
+        w.replace(
+            "python",
+            "def solve(nums):\n    return sum(x for x in nums if x%2==0)\n\nprint(solve([3,8,4,7,6]))",
+        )
+        answer = w.edits["python"].toPlainText()
+        w.run_one("python")
+        wait_for(w)
+        self.assertIn("5/5", w.compare.text())
+        self.assertIn(w.index, w.passed)
+        w.navigate(tab=0)
+        self.assertEqual(w.edits["python"].toPlainText(), LESSONS[0].python)
+        w.navigate(tab=1)
+        self.assertEqual(w.edits["python"].toPlainText(), answer)
+        w.translate()
+        self.app.processEvents()
+        self.assertIn("检查答案", w.start.text())
+        w.persist()
+        clone = Lab(self.tmp.name)
+        self.assertEqual(clone.passed, {0})
+        self.assertTrue(clone.cn)
+        clone.navigate(tab=1)
+        self.assertEqual(clone.edits["python"].toPlainText(), answer)
+        clone.close()
+
+    def test_cancel_and_recover(self):
+        w = self.w
+        w.replace("python", "while True: pass")
+        w.run_one("python")
+        QTest.qWait(250)
+        self.assertTrue(w.jobs)
+        w.cancel()
+        self.assertFalse(w.jobs)
+        w.replace("python", "print(42)")
+        w.run_one("python")
+        wait_for(w)
+        self.assertEqual(w.results["python"]["output"], "42\n")
+
+    def test_prediction_scoring(self):
+        w = self.w
+
+        def choose(d):
+            choices = [b for b in d.findChildren(QPushButton) if "Java" in b.text()]
+            self.assertEqual(len(choices), 3)
+            choices[0].click()
+            self.assertEqual(w.solved, set())
+            choices[1].click()
+            return 0
+
+        with patch.object(QDialog, "exec_", choose):
+            w.quiz()
+        self.assertEqual(w.solved, {0})
+        self.assertIn("1/6", w.quiz_button.text())
