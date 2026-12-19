@@ -7,11 +7,12 @@ import sys
 import tempfile
 import zipfile
 
+from lab import __version__
 from lab.lessons import LESSONS
 
 root = Path(__file__).resolve().parent
 bundle = root / "dist" / "Java2Python Lab"
-dest = root / "Java2PythonLab-3.1-win64.zip"
+dest = root / f"Java2PythonLab-{__version__}-win64.zip"
 source_files = [
     "main.py",
     "prepare.py",
@@ -21,8 +22,11 @@ source_files = [
     "requirements-build.txt",
     "Lab.ico",
     ".gitignore",
+    ".github/workflows/windows.yml",
+    "AGENTS.md",
     "lab/previews.json",
     "lab/inside_previews.json",
+    "lab/algorithm_previews.json",
     "lab/bank.json",
     "tools/easy.txt",
     "tools/medium.txt",
@@ -41,6 +45,9 @@ with zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=
         "memory.png",
         "compare-vms.png",
         "problems.png",
+        "trace-case.png",
+        "visualize.png",
+        "recursion-dark.png",
         "preview.png",
         "zh.png",
         "quiz.png",
@@ -115,5 +122,20 @@ with zipfile.ZipFile(dest) as z:
             s["gc"] and len(s["cleared"]) == 2 for s in report["states"]
         )
         print(len(CHAPTERS), "internals examples and heap demo verified.")
+        from lab.algorithms import EXAMPLES
+
+        recordings = json.loads(
+            (folder / "_internal/lab/algorithm_previews.json").read_text(encoding="utf-8")
+        )
+        for sample in EXAMPLES:
+            req = dict(code=sample.code, visual=sample.data, stdin="")
+            (work / "in.json").write_text(json.dumps(req), encoding="utf-8")
+            subprocess.run(
+                [str(folder / "Java2Python Lab.exe"), "--worker", str(work)], cwd=work, timeout=12, check=True
+            )
+            result = json.loads((work / "result.json").read_text(encoding="utf-8"))
+            digest, expected, _ = recordings[sample.key]
+            assert sample.digest == digest and result == expected, sample.key
+        print(len(EXAMPLES), "visualizations verified.")
         print(len(z.namelist()), "entries verified.")
 print(dest, dest.stat().st_size, "bytes")

@@ -14,7 +14,7 @@ import subprocess
 import sys
 import traceback
 
-LIMIT = 480
+LIMIT = 1200
 OUT = 32768
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -52,19 +52,22 @@ def failure(message, line=0, output=""):
 
 def python_run(code, stdin="", cases=None):
     trace = []
+    truncated = False
     output = Buffer()
     checks = []
     g = {"__name__": "__main__", "__file__": "main.py"}
 
     def record(frame, kind, arg):
+        nonlocal truncated
         if frame.f_code.co_filename != "main.py":
             return None
-        if kind == "line" and len(trace) < LIMIT:
+        if kind == "line":
+            if len(trace) == LIMIT:
+                truncated = True
+                sys.settrace(None)
+                return None
             name = frame.f_code.co_name
             trace.append([frame.f_lineno, "main" if name == "<module>" else name, snapshot(frame)])
-        if len(trace) == LIMIT:
-            sys.settrace(None)
-            return None
         return record
 
     previous_in = sys.stdin
@@ -101,20 +104,24 @@ def python_run(code, stdin="", cases=None):
                 line = f.lineno
         res = failure(f"{type(err).__name__}: {err}", line, output.getvalue())
         res["steps"] = trace
+        res["trace_clipped"] = truncated
         return res
     finally:
         sys.stdin = previous_in
-    return dict(output=output.getvalue(), steps=trace, checks=checks, error="", line=0)
+    return dict(
+        output=output.getvalue(), steps=trace, trace_clipped=truncated, checks=checks, error="", line=0
+    )
 
 
-def java_run(code, stdin="", directory="."):
+def java_run(code, stdin="", directory=".", solution=False):
     folder = Path(directory).resolve()
     java = shutil.which("java")
     if not java or not shutil.which("javac"):
         return failure("JDK 17+ is required. Add java and javac to PATH.")
     if not (ROOT / "jvm" / "LabTrace.class").exists():
         return failure("Missing LabTrace.class. Compile jvm/LabTrace.java before running.")
-    (folder / "Main.java").write_text(code, encoding="utf-8")
+    source = "Solution.java" if solution else "Main.java"
+    (folder / source).write_text(code, encoding="utf-8")
     (folder / "stdin.txt").write_text(stdin, encoding="utf-8")
     args = [
         java,
@@ -126,6 +133,8 @@ def java_run(code, stdin="", directory="."):
         "-cp",
         str(ROOT / "jvm"),
         "LabTrace",
+        source,
+        str(LIMIT + 1),
     ]
     proc = subprocess.run(
         args,
@@ -139,7 +148,7 @@ def java_run(code, stdin="", directory="."):
         p = folder / name
         if p.is_file():
             with p.open(encoding="utf-8", errors="replace") as file:
-                return file.read(OUT * 400 if name == "trace.tsv" else OUT)
+                return file.read(OUT)
         return ""
 
     if proc.returncode:
@@ -149,19 +158,23 @@ def java_run(code, stdin="", directory="."):
         line, msg = compilation.split("\n", 1)
         return failure(msg, int(line))
     steps = []
-    for rec in read("trace.tsv").splitlines():
-        row = rec.split("\t")
-        fields = [base64.b64decode(v).decode("utf-8", errors="replace") for v in row[1:]]
-        steps.append([int(row[0]), fields[0], [fields[i : i + 3] for i in range(1, len(fields), 3)]])
+    with (folder / "trace.tsv").open(encoding="utf-8") as trace:
+        for rec in trace:
+            row = rec.rstrip("\r\n").split("\t")
+            fields = [base64.b64decode(v).decode("utf-8", "replace") for v in row[1:]]
+            steps.append([int(row[0]), fields[0], [fields[i : i + 3] for i in range(1, len(fields), 3)]])
+            if len(steps) > LIMIT:
+                break
     stderr = read("stderr.txt").strip()
     error = ""
     if read("exit.txt").strip() != "0":
         error = stderr or "Java program stopped before completion."
-    position = re.search(r"Main\.java:(\d+)", error)
+    position = re.search(re.escape(source) + r":(\d+)", error)
     return dict(
         output=read("stdout.txt"),
         clipped=(folder / "stdout.txt").is_file() and (folder / "stdout.txt").stat().st_size >= OUT,
-        steps=steps,
+        steps=steps[:LIMIT],
+        trace_clipped=len(steps) > LIMIT,
         checks=[],
         error=error[:1500],
         line=int(position[1]) if position else 0,
@@ -175,7 +188,11 @@ def worker(directory):
     d = Path(directory)
     req = json.loads((d / "in.json").read_text(encoding="utf-8"))
     try:
-        if "inspect" in req:
+        if "visual" in req:
+            from lab.visual_trace import record
+
+            result = record(req["code"], req["visual"], req["stdin"])
+        elif "inspect" in req:
             from lab.microscope import inspect_code
 
             result = inspect_code(
@@ -186,7 +203,7 @@ def worker(directory):
 
             result = judge(req, d)
         elif req["lang"] == "java":
-            result = java_run(req["code"], req["stdin"], d)
+            result = java_run(req["code"], req["stdin"], d, req.get("solution", False))
         else:
             result = python_run(req["code"], req["stdin"], req.get("cases"))
     except BaseException as err:

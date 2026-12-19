@@ -2,7 +2,17 @@
 
 from PyQt5.QtCore import Qt, QRectF, QPointF, QSize
 from PyQt5.QtGui import QColor, QPainter, QPen, QIcon, QPixmap, QPolygonF, QFont, QPainterPath
-from PyQt5.QtWidgets import QLabel, QPushButton, QVBoxLayout, QHBoxLayout, QFrame
+from PyQt5.QtWidgets import (
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QHBoxLayout,
+    QFrame,
+    QSplitter,
+    QSplitterHandle,
+    QWidget,
+)
+from lab.theme import tone
 
 INK = "#1c2540"
 MUTED = "#66738c"
@@ -23,6 +33,7 @@ def font(size=14, weight=400, mono=False):
 
 
 def graphic(name, size=20, ink=MUTED):
+    ink = tone(ink)
     pix = QPixmap(size * 2, size * 2)
     pix.fill(Qt.transparent)
     p = QPainter(pix)
@@ -116,6 +127,22 @@ def graphic(name, size=20, ink=MUTED):
         line((10, 20), (14, 20))
     elif name == "check":
         line((4, 12), (10, 18), (20, 6), w=2.35)
+    elif name == "visual":
+        rect(3, 11, 4, 10, 1)
+        rect(10, 4, 4, 17, 1)
+        rect(17, 8, 4, 13, 1)
+    elif name == "sun":
+        disk(12, 12, 4)
+        for a, b in [(0, 1), (1, 0), (0, -1), (-1, 0)]:
+            line((12 + a * 7, 12 + b * 7), (12 + a * 10, 12 + b * 10))
+            line((12 + (a + b) * 5, 12 + (b - a) * 5), (12 + (a + b) * 7, 12 + (b - a) * 7))
+    elif name == "moon":
+        stroke()
+        path = QPainterPath(QPointF(12, 3))
+        path.cubicTo(0, 4, 2, 24, 15, 21)
+        path.quadTo(20, 20, 21, 15)
+        path.cubicTo(13, 18, 6, 9, 12, 3)
+        p.drawPath(path)
     elif name == "path":
         rect(3, 3, 7, 7, 1.5)
         rect(14, 3, 7, 7, 1.5)
@@ -166,7 +193,7 @@ def graphic(name, size=20, ink=MUTED):
 def label(text="", size=14, ink=INK, weight=400, mono=False):
     w = QLabel(text)
     w.setTextFormat(Qt.PlainText)
-    w.setStyleSheet("color:" + ink + ";background:transparent;")
+    w.setStyleSheet("color:" + tone(ink) + ";background:transparent;")
     w.setFont(font(size, weight, mono))
     return w
 
@@ -216,3 +243,63 @@ def rule(outer, vertical=False):
     else:
         f.setFixedHeight(1)
     outer.addWidget(f)
+
+
+class Grip(QSplitterHandle):
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        p = QPainter(self)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(tone("#b5bed2")))
+        x, y = self.width() / 2, self.height() / 2
+        p.drawRoundedRect(QRectF(x - 1.5, y - 17, 3, 34), 1.5, 1.5)
+        p.end()
+
+    def mouseDoubleClickEvent(self, event):
+        self.splitter().reset()
+
+
+class Panels(QSplitter):
+    """Keep a proportional two-pane split across resizes and UI rebuilds."""
+
+    def __init__(self, lab, key):
+        super().__init__(Qt.Horizontal)
+        self.lab = lab
+        self.key = key
+        self.weights = []
+        self.setHandleWidth(14)
+        self.setChildrenCollapsible(False)
+        self.splitterMoved.connect(self.remember)
+
+    def createHandle(self):
+        handle = Grip(self.orientation(), self)
+        handle.setToolTip(self.lab.t("Drag to resize · Double-click to reset", "拖动调整宽度 · 双击重置"))
+        return handle
+
+    def addLayout(self, column, stretch=1):
+        panel = QWidget()
+        panel.setLayout(column)
+        self.addWidget(panel, stretch)
+
+    def addWidget(self, pane, stretch=1):
+        super().addWidget(pane)
+        self.weights.append(stretch)
+        if len(self.weights) == 2:
+            self.restore()
+
+    def setStretch(self, index, value):
+        self.weights[index] = value
+        self.restore()
+
+    def restore(self):
+        sizes = self.lab.splits.get(self.key, self.weights)
+        self.setSizes([round(10000 * value / sum(sizes)) for value in sizes])
+
+    def remember(self, *_):
+        self.lab.splits[self.key] = self.sizes()
+        self.lab.autosave.start()
+
+    def reset(self):
+        self.lab.splits.pop(self.key, None)
+        self.restore()
+        self.lab.autosave.start()

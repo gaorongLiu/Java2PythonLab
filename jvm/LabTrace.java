@@ -8,9 +8,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 
-/** Compiles Main.java, then steps the program in its own local debug VM. */
+/** Compiles the playground or a problem submission, then steps the local debug VM. */
 public final class LabTrace {
-    private static final int MAX_STEPS = 480;
+    private static int maxSteps;
     private static final int MAX_BYTES = 32768;
     private static int steps;
     private static PrintWriter records;
@@ -67,7 +67,7 @@ public final class LabTrace {
             case "java.util.HashSet", "java.util.LinkedHashSet":
                 return "size " + show(field((ObjectReference)field(obj,"map"),"size"),depth+1);
             default:
-                if (type.startsWith("Main")) {
+                if (type.startsWith("Main") || type.startsWith("Solution")) {
                     StringJoiner fields=new StringJoiner(", ","{","}");
                     int n=0;
                     for (Field f : obj.referenceType().visibleFields()) {
@@ -80,7 +80,7 @@ public final class LabTrace {
         return "<"+type.substring(type.lastIndexOf('.')+1)+">";
     }
     private static void capture(ThreadReference thread, Location where) {
-        if (steps >= MAX_STEPS || where.lineNumber()<1) return;
+        if (steps >= maxSteps || where.lineNumber()<1) return;
         String name = where.method().name();
         if (name.startsWith("lambda$") || name.equals("<clinit>")) return;
         StringBuilder row=new StringBuilder().append(where.lineNumber()).append('\t').append(encode(name));
@@ -122,13 +122,13 @@ public final class LabTrace {
         return t;
     }
 
-    private static boolean compile() throws Exception {
+    private static boolean compile(String source) throws Exception {
         JavaCompiler compiler=ToolProvider.getSystemJavaCompiler();
         if (compiler==null) throw new IOException("A JDK with javac is required.");
         DiagnosticCollector<JavaFileObject> diags=new DiagnosticCollector<>();
         try (var files=compiler.getStandardFileManager(diags,Locale.ENGLISH,StandardCharsets.UTF_8)) {
             var opts=List.of("-g","-proc:none","-encoding","UTF-8","-d",".");
-            var units=files.getJavaFileObjects("Main.java");
+            var units=files.getJavaFileObjects(source);
             boolean ok=compiler.getTask(null,files,diags,opts,null,units).call();
             if (!ok) {
                 for (var d:diags.getDiagnostics()) if (d.getKind()==Diagnostic.Kind.ERROR) {
@@ -141,7 +141,9 @@ public final class LabTrace {
     }
 
     public static void main(String[] args) throws Exception {
-        if (!compile()) return;
+        String source = args[0];
+        maxSteps = Integer.parseInt(args[1]);
+        if (!compile(source)) return;
         LaunchingConnector connector=Bootstrap.virtualMachineManager().defaultConnector();
         Map<String,Connector.Argument> options=connector.defaultArguments();
         options.get("main").setValue("Main");
@@ -173,12 +175,12 @@ public final class LabTrace {
                             entry.disable();
                             capture(m.thread(),m.location());
                             step=mgr.createStepRequest(m.thread(), StepRequest.STEP_LINE,StepRequest.STEP_INTO);
-                            step.addClassFilter("Main*");
+                            step.addClassFilter(source.equals("Solution.java") ? "Solution*" : "Main*");
                             step.setSuspendPolicy(EventRequest.SUSPEND_EVENT_THREAD);
                             step.enable();
                         } else if (ev instanceof StepEvent e) {
                             capture(e.thread(),e.location());
-                            if (steps>=MAX_STEPS && step!=null) step.disable();
+                            if (steps>=maxSteps && step!=null) step.disable();
                         } else if (ev instanceof VMDeathEvent || ev instanceof VMDisconnectEvent) {
                             finished=true;
                         }

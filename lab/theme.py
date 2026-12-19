@@ -1,3 +1,97 @@
+"""The shared light and dark palettes for widgets, rich text and painted diagrams."""
+
+import re
+from functools import lru_cache
+from PyQt5.QtGui import QColor
+from PyQt5.QtWidgets import QTextBrowser
+
+DARK = False
+
+
+@lru_cache(maxsize=256)
+def dark_color(value, role):
+    c = QColor(value)
+    if not c.isValid():
+        return value
+    h, s, light, _ = c.getHsl()
+    if role == "border":
+        return "#38435b" if light > 180 else "#6859ac"
+    if role == "surface":
+        if light >= 252:
+            return "#1b2234"
+        if light >= 225:
+            if s > 155 and h >= 235:
+                return "#352e5c"
+            if s > 130 and 110 <= h <= 185:
+                return "#163b3b"
+            if s > 135 and (h < 55 or h > 315):
+                return "#472b38"
+            return "#252e43"
+        if light > 165:
+            return "#46526d"
+        return value
+    if light > 245:
+        return "#ffffff"
+    if s < 110 or light < 63:
+        return "#e5eaf6" if light < 90 else "#afbdd6"
+    return QColor.fromHsl(h, max(155, s), 191 if h > 220 else 171).name()
+
+
+def tone(value, role="ink"):
+    return dark_color(value, role) if DARK else value
+
+
+def ink(value):
+    return QColor(tone(value))
+
+
+def surface(value):
+    return QColor(tone(value, "surface"))
+
+
+def css(text):
+    if not DARK:
+        return text
+
+    def recolor(match):
+        key, prefix, color = match.groups()
+        role = (
+            "surface" if "background" in key or key == "bgcolor" else "border" if "border" in key else "ink"
+        )
+        return key + prefix + tone(color, role)
+
+    return re.sub(
+        r"(selection-background-color|selection-color|background(?:-color)?|bgcolor|color|border(?:-\w+)?)"
+        r'([:=]\s*"?|:\s*\d+px solid )(#(?:[\da-fA-F]{6}|[\da-fA-F]{3})\b|white\b)',
+        recolor,
+        text,
+    )
+
+
+class Browser(QTextBrowser):
+    def setHtml(self, text):
+        # Never recolor the learner's escaped code or output.
+        if DARK:
+            text = re.sub(r"<style>.*?</style>|<[^>]+>", lambda m: css(m[0]), text, flags=re.S)
+        super().setHtml(text)
+
+
+def stylesheet():
+    text = css(STYLE)
+    if DARK:
+        text += """
+QMainWindow, QDialog {background:#101625;}
+QFrame#top, QFrame#side {background:#161e30;}
+QLineEdit, QComboBox, QComboBox QAbstractItemView, QListWidget, QPlainTextEdit, QTreeWidget, QMenu {
+    background:#1b2234;color:#e5eaf6;selection-color:#f4f4ff;selection-background-color:#47398c;}
+QPushButton#primary {background:#6952e6;color:white;}
+QPushButton#primary:hover {background:#7964ec;}
+QSplitter::handle:hover {background:#4e4680;}
+QToolTip {background:#303c56;color:#ffffff;}
+"""
+    return text
+
+
 STYLE = """
 QWidget {color:#1e2740;}
 QMainWindow,QDialog {background:#f4f6fb;}
@@ -45,4 +139,10 @@ QMenu {background:#fff;padding:6px;border:1px solid #ccd4e7;}
 QMenu::item {padding:8px 16px;border-radius:5px;}
 QMenu::item:selected {background:#efeaff;color:#593ace;}
 QToolTip {background:#212940;color:#fff;padding:5px;border:0;}
+QSplitter::handle {background:transparent;}
+QSplitter::handle:hover {background:#dedaf9;border-radius:5px;}
+QComboBox#visualPicker {background:white;border:1px solid #dce2ef;border-radius:7px;padding:6px 9px;color:#374767;}
+QComboBox#visualPicker QAbstractItemView {background:white;border:1px solid #dce2ef;selection-background-color:#eeeaff;}
+QLineEdit#visualInput {background:#f5f7fc;border:1px solid #dce2ef;padding:9px;border-radius:7px;color:#273951;}
+QLineEdit#visualInput:focus {border:1px solid #8068e5;}
 """

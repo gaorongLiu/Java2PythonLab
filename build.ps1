@@ -16,11 +16,13 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Problem bank verification failed.' }
     & $python tools\record_internals.py
     if ($LASTEXITCODE -ne 0) { throw 'Internals example verification failed.' }
+    & $python tools\record_algorithms.py
+    if ($LASTEXITCODE -ne 0) { throw 'Algorithm example verification failed.' }
     & $python prepare.py
     if ($LASTEXITCODE -ne 0) { throw 'Lesson verification failed.' }
     & $python -c "from lab.window import create_app, graphic; app=create_app();assert graphic('brand',64).save('Lab.ico','ICO')"
     if ($LASTEXITCODE -ne 0) { throw 'App icon could not be generated.' }
-    & $python -m PyInstaller --noconfirm --log-level WARN --windowed --onedir --name 'Java2Python Lab' --icon 'Lab.ico' --add-data 'lab/previews.json:lab' --add-data 'lab/bank.json:lab' --add-data 'lab/inside_previews.json:lab' --add-data 'jvm/LabTrace.class:jvm' --hidden-import statistics --hidden-import math --hidden-import decimal --hidden-import random --hidden-import collections --hidden-import functools --hidden-import itertools --hidden-import bisect --hidden-import heapq --hidden-import fractions --hidden-import string --hidden-import dataclasses --hidden-import re --hidden-import weakref --hidden-import threading main.py
+    & $python -m PyInstaller --noconfirm --log-level WARN --windowed --onedir --name 'Java2Python Lab' --icon 'Lab.ico' --add-data 'lab/previews.json:lab' --add-data 'lab/algorithm_previews.json:lab' --add-data 'lab/bank.json:lab' --add-data 'lab/inside_previews.json:lab' --add-data 'jvm/LabTrace.class:jvm' --hidden-import statistics --hidden-import math --hidden-import decimal --hidden-import random --hidden-import collections --hidden-import functools --hidden-import itertools --hidden-import bisect --hidden-import heapq --hidden-import fractions --hidden-import string --hidden-import dataclasses --hidden-import re --hidden-import weakref --hidden-import threading main.py
     if ($LASTEXITCODE -ne 0) { throw 'Executable build failed.' }
     if ($Test) {
         $previous = $env:LAB_BINARY

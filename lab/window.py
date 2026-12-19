@@ -1,12 +1,13 @@
 import json
 import hashlib
+import os
 import tempfile
 import sys
 from pathlib import Path
 from html import escape
 
 from PyQt5.QtCore import QProcess, Qt, QTimer, QStandardPaths, QRectF
-from PyQt5.QtGui import QIcon, QKeySequence, QPainter, QPixmap, QColor
+from PyQt5.QtGui import QIcon, QKeySequence, QPainter, QPixmap
 from PyQt5.QtWidgets import (
     QApplication,
     QMainWindow,
@@ -19,10 +20,10 @@ from PyQt5.QtWidgets import (
     QProgressBar,
     QPlainTextEdit,
     QSlider,
-    QTextBrowser,
     QFileDialog,
     QMessageBox,
 )
+from lab import theme
 from lab.paint import (
     INK,
     MUTED,
@@ -33,6 +34,7 @@ from lab.paint import (
     RED,
     ORANGE,
     layout,
+    Panels,
     label,
     btn,
     box,
@@ -41,14 +43,16 @@ from lab.paint import (
     graphic,
     font,
 )
+from lab import __version__
 from lab.editor import Editor
-from lab.theme import STYLE
 from lab.lessons import LESSONS, CHAPTERS
 from lab.execution import failure, LIMIT, OUT
-from lab.alignment import align, first_difference
+from lab.alignment import first_difference
+from lab.replay import TracePaths, locals_html
 from lab.quiz import QUIZ
 from lab.problems import ProblemBank, reference_pair
 from lab.internals import Internals
+from lab.visuals import VisualLab
 
 LANGS = ("java", "python")
 DEFAULT_JAVA = """public class Main {
@@ -64,7 +68,7 @@ PREVIEWS = json.loads(Path(__file__).with_name("previews.json").read_text(encodi
 
 def badge(text, fg, bg, size=12):
     w = label(text, size, fg, 600)
-    w.setStyleSheet(f"background:{bg};color:{fg};border-radius:6px;padding:3px 8px;")
+    w.setStyleSheet(theme.css(f"background:{bg};color:{fg};border-radius:6px;padding:3px 8px;"))
     return w
 
 
@@ -78,14 +82,14 @@ def number_image(n, passed, active):
     pix.fill(Qt.transparent)
     p = QPainter(pix)
     p.setRenderHint(QPainter.Antialiasing)
-    p.setBrush(QColor("#e0f6ed" if passed else PURPLE if active else "#eff2f7"))
+    p.setBrush(theme.surface("#e0f6ed" if passed else PURPLE if active else "#eff2f7"))
     p.setPen(Qt.NoPen)
     p.drawRoundedRect(QRectF(1, 1, 46, 46), 12, 12)
     if passed:
         p.drawPixmap(6, 6, 36, 36, graphic("check", 18, GREEN))
     else:
         p.setFont(font(23, 600))
-        p.setPen(QColor(WHITE if active else MUTED))
+        p.setPen(theme.ink(WHITE if active else MUTED))
         p.drawText(pix.rect(), Qt.AlignCenter, str(n))
     p.end()
     pix.setDevicePixelRatio(2)
@@ -99,6 +103,8 @@ class Lab(QMainWindow):
         self.profile.mkdir(parents=True, exist_ok=True)
         self.file = self.profile / "progress.json"
         self.cn = False
+        self.dark = False
+        self.splits = {}
         self.index = 0
         self.drafts = {}
         self.passed = set()
@@ -107,6 +113,15 @@ class Lab(QMainWindow):
             try:
                 s = json.loads(self.file.read_text(encoding="utf-8"))
                 self.cn = bool(s["cn"])
+                self.dark = s.get("dark") is True
+                if isinstance(s.get("splits"), dict):
+                    self.splits = {
+                        k: v
+                        for k, v in s["splits"].items()
+                        if isinstance(v, list)
+                        and len(v) == 2
+                        and all(type(n) is int and 0 < n < 50000 for n in v)
+                    }
                 self.index = max(0, min(len(LESSONS) - 1, int(s["index"])))
                 self.passed = {i for i in s["passed"] if isinstance(i, int) and 0 <= i < len(LESSONS)}
                 self.solved = {i for i in s.get("solved", []) if isinstance(i, int) and 0 <= i < len(QUIZ)}
@@ -124,6 +139,7 @@ class Lab(QMainWindow):
         self.tab = 0
         self.in_bank = False
         self.internals_open = False
+        self.visual_open = False
         self.trace_source = None
         self.link = 0
         self.opened = {self.index // 4}
@@ -134,6 +150,8 @@ class Lab(QMainWindow):
         self.jobs = {}
         self.guard = True
         self.path = []
+        self.paths = TracePaths()
+        self.watches = {lang: [] for lang in LANGS}
         self.autosave = QTimer(self, interval=480, singleShot=True)
         self.autosave.timeout.connect(self.persist)
         self.player = QTimer(self, interval=510)
@@ -160,12 +178,19 @@ class Lab(QMainWindow):
 
     def make_ui(self):
         self.guard = True
+        theme.DARK = self.dark
+        app = QApplication.instance()
+        style = theme.stylesheet()
+        if app.styleSheet() != style:
+            app.setStyleSheet(style)
         self.edits = {}
         self.outputs = {}
         self.vars = {}
         self.pills = {}
         self.single = {}
         self.counter = {}
+        self.watch_buttons = {}
+        self.filenames = {}
         self.modes = []
         self.chapters = []
         self.lessons = []
@@ -177,7 +202,7 @@ class Lab(QMainWindow):
         header.addWidget(mark("brand", 36))
         self.brand = brand = label("Java2Python Lab", 21, INK, 700)
         brand.setTextFormat(Qt.RichText)
-        brand.setText('Java2Python <span style="color:#6347d9">Lab</span>')
+        brand.setText(theme.css('Java2Python <span style="color:#6347d9">Lab</span>'))
         header.addWidget(brand)
         header.addStretch()
         modes = box(header, "toolbar", False, 2, (4, 4, 4, 4))
@@ -189,6 +214,7 @@ class Lab(QMainWindow):
                 ("code", self.t("Playground", "自由编程")),
                 ("lab", self.t("Problems", "题库")),
                 ("path", self.t("Internals", "底层原理")),
+                ("visual", self.t("Visualize", "可视化")),
             ]
         ):
             b = btn("  " + name, symbol, "nav")
@@ -197,6 +223,12 @@ class Lab(QMainWindow):
             self.modes.append(b)
             modes.addWidget(b)
         header.addStretch()
+        self.theme_btn = btn(
+            sym="sun" if self.dark else "moon",
+            hint=(self.t("Light mode", "浅色模式") if self.dark else self.t("Dark mode", "深色模式")),
+        )
+        self.theme_btn.clicked.connect(self.toggle_theme)
+        header.addWidget(self.theme_btn)
         language = btn(
             " " + self.t("English", "简体中文"), "globe", "plain", self.t("Switch to Chinese", "切换为英语")
         )
@@ -218,8 +250,8 @@ class Lab(QMainWindow):
         body.addLayout(workspace, 1)
         self.workspace = workspace
         self.heading(workspace)
-        self.columns = layout(gap=15)
-        workspace.addLayout(self.columns, 1)
+        self.columns = Panels(self, "editors")
+        workspace.addWidget(self.columns, 1)
         for lang in LANGS:
             self.editor_panel(lang)
         self.execution_bar(workspace)
@@ -230,6 +262,9 @@ class Lab(QMainWindow):
         self.inside = Internals(self)
         stack.addWidget(self.inside, 1)
         self.inside.hide()
+        self.visual = VisualLab(self)
+        stack.addWidget(self.visual, 1)
+        self.visual.hide()
         self.fit()
         self.guard = False
 
@@ -254,7 +289,7 @@ class Lab(QMainWindow):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         side.addWidget(scroll, 1)
         inside = QWidget()
-        inside.setStyleSheet("QWidget#chapters{background:#fff}")
+        inside.setStyleSheet(theme.css("QWidget#chapters{background:#fff}"))
         inside.setObjectName("chapters")
         scroll.setWidget(inside)
         listing = layout(inside, True, 4, (12, 1, 12, 12))
@@ -321,7 +356,7 @@ class Lab(QMainWindow):
         bar.addWidget(label("Java" if java else "Python", 16, INK, 600))
         bar.addWidget(badge("17" if java else "3.10", MUTED, "#eef1f7", 11))
         bar.addSpacing(5)
-        filename = label("Main.java" if java else "main.py", 12, FAINT, mono=True)
+        filename = self.filenames[lang] = label("Main.java" if java else "main.py", 12, FAINT, mono=True)
         bar.addWidget(filename)
         bar.addStretch()
         actions = [
@@ -337,7 +372,11 @@ class Lab(QMainWindow):
             if sym == "run":
                 self.single[lang] = b
         rule(pane)
-        edit = self.edits[lang] = Editor(java)
+        edit = self.edits[lang] = Editor(java, replay=True)
+        edit.numbers.setCursor(Qt.PointingHandCursor)
+        edit.numbers.setToolTip(
+            t("Click a line number or press F8 to pause replay here", "点击行号或按 F8 在此暂停回放")
+        )
         edit.textChanged.connect(lambda: self.edited(lang))
         pane.addSpacing(8)
         pane.addWidget(edit, 1)
@@ -413,9 +452,17 @@ class Lab(QMainWindow):
                 )
             )
             self.counter[lang] = label("", 12, MUTED, mono=True)
-            toprow.addStretch()
-            toprow.addWidget(self.counter[lang])
-            view = self.vars[lang] = QTextBrowser()
+            self.counter[lang].setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+            watch = self.watch_buttons[lang] = btn(
+                t("Watch", "监视"), kind="link", hint=t("Pin recorded variables", "置顶录制的变量")
+            )
+            watch.setFixedHeight(24)
+            watch.setMinimumWidth(88 if not self.cn else 75)
+            watch.clicked.connect(lambda _, k=lang: self.watch_menu(k))
+            toprow.addWidget(watch)
+            self.counter[lang].setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            toprow.addWidget(self.counter[lang], 1)
+            view = self.vars[lang] = theme.Browser()
             view.document().setDocumentMargin(0)
             view.setFont(font(13, mono=True))
             view.setFixedHeight(73)
@@ -430,6 +477,7 @@ class Lab(QMainWindow):
         panel.addLayout(text, 1)
         self.tip_head = label("", 14, PURPLE, 600)
         self.tip_body = label("", 13, "#49446f")
+        self.tip_body.setTextFormat(Qt.PlainText)
         self.tip_body.setWordWrap(True)
         text.addWidget(self.tip_head)
         text.addWidget(self.tip_body)
@@ -440,7 +488,8 @@ class Lab(QMainWindow):
     def fit(self):
         if hasattr(self, "inside"):
             self.inside.fit()
-        compact = self.width() < 1220
+        compact = self.width() < 1360
+        self.brand.setVisible(self.width() >= 1240)
         self.brand.setFont(font(18 if compact else 21, 700))
         self.header.setSpacing(6 if compact else 10)
         self.header.setContentsMargins(12 if compact else 23, 0, 12 if compact else 24, 0)
@@ -448,7 +497,7 @@ class Lab(QMainWindow):
             self.compact = compact
             for b in self.modes:
                 b.setProperty("small", compact)
-                b.setStyleSheet("QPushButton#nav{padding:6px 6px;}" if compact else "")
+                b.setStyleSheet("QPushButton#nav{padding:6px 5px;}" if compact else "")
         if hasattr(self, "bank"):
             self.bank.fit()
         narrow = self.width() < 1320
@@ -474,11 +523,15 @@ class Lab(QMainWindow):
         return LESSONS[self.index]
 
     def key(self):
+        if self.trace_source and "submission" in self.trace_source:
+            return None
         if self.trace_source:
             return f"trace.{self.trace_source['id']}"
         return "sandbox" if self.tab == 2 else f"{self.tab}.{self.index}"
 
     def default(self):
+        if self.trace_source and "submission" in self.trace_source:
+            return self.trace_source["programs"]
         if self.trace_source:
             return reference_pair(self.trace_source)
         if self.tab == 2:
@@ -492,12 +545,16 @@ class Lab(QMainWindow):
         if self.guard:
             return
         key = self.key()
-        if self.value() == self.default():
+        if key is None:
+            self.trace_source["scratch"] = self.value()
+        elif self.value() == self.default():
             self.drafts.pop(key, None)
         else:
             self.drafts[key] = self.value()
         data = dict(
             cn=self.cn,
+            dark=self.dark,
+            splits=self.splits,
             index=self.index,
             passed=sorted(self.passed),
             solved=sorted(self.solved),
@@ -513,12 +570,16 @@ class Lab(QMainWindow):
             )
 
     def update_modes(self):
-        tab = 4 if self.internals_open else 3 if self.in_bank else self.tab
+        tab = 5 if self.visual_open else 4 if self.internals_open else 3 if self.in_bank else self.tab
         for i, b in enumerate(self.modes):
             b.setChecked(i == tab)
             b.setIcon(
                 QIcon(
-                    graphic(["book", "target", "code", "lab", "path"][i], 18, PURPLE if i == tab else MUTED)
+                    graphic(
+                        ["book", "target", "code", "lab", "path", "visual"][i],
+                        18,
+                        PURPLE if i == tab else MUTED,
+                    )
                 )
             )
 
@@ -528,13 +589,20 @@ class Lab(QMainWindow):
     def open_internals(self):
         self.navigate(tab=4)
 
+    def open_visual(self):
+        self.navigate(tab=5)
+
     def trace_problem(self, p):
         self.navigate(tab=2, trace=p)
         if self.value() == self.default():
             self.run()
 
     def navigate(self, index=None, tab=None, trace=None):
-        if (tab == 3 and self.in_bank) or (tab == 4 and self.internals_open):
+        if (
+            (tab == 3 and self.in_bank)
+            or (tab == 4 and self.internals_open)
+            or (tab == 5 and self.visual_open)
+        ):
             self.update_modes()
             return
         self.cancel()
@@ -543,12 +611,16 @@ class Lab(QMainWindow):
             self.bank.save()
         if self.internals_open:
             self.inside.save()
+        if self.visual_open:
+            self.visual.save()
         self.in_bank = tab == 3
         self.internals_open = tab == 4
-        self.classroom.setVisible(tab not in (3, 4))
+        self.visual_open = tab == 5
+        self.classroom.setVisible(tab not in (3, 4, 5))
         self.bank.setVisible(self.in_bank)
         self.inside.setVisible(self.internals_open)
-        if tab in (3, 4):
+        self.visual.setVisible(self.visual_open)
+        if tab in (3, 4, 5):
             self.update_modes()
             self.set_run()
             return
@@ -561,7 +633,23 @@ class Lab(QMainWindow):
         self.enter()
 
     def translate(self):
+        self.cn = not self.cn
+        self.rebuild()
+
+    def toggle_theme(self):
+        self.dark = not self.dark
+        self.rebuild()
+
+    def rebuild(self):
         self.stop()
+        was_visual = self.visual_open
+        visual_state = self.visual.session()
+        self.visual.save()
+        replay_position = self.track.value()
+        points = {
+            k: [n for n in range(1, edit.blockCount() + 1) if edit.has_breakpoint(n)]
+            for k, edit in self.edits.items()
+        }
         self.cancel()
         self.bank.save()
         self.inside.save()
@@ -578,10 +666,15 @@ class Lab(QMainWindow):
         query = self.bank.search.text()
         page = self.bank.page
         result, case = self.bank.result, self.bank.cases.currentIndex()
-        self.cn = not self.cn
+        self.visual_open = False
         self.persist()
         self.make_ui()
+        self.visual.restore(visual_state)
         self.enter(keep=True)
+        for k, lines in points.items():
+            for line in lines:
+                self.edits[k].toggle_breakpoint(self.edits[k].document().findBlockByNumber(line - 1))
+        self.seek(replay_position)
         for w, i in zip((self.bank.difficulty, self.bank.status, self.bank.topic), filters):
             w.setCurrentIndex(i)
         self.bank.search.setText(query)
@@ -589,7 +682,7 @@ class Lab(QMainWindow):
         if result:
             self.bank.result = result
             self.bank.display_result()
-            self.bank.cases.setCurrentIndex(case)
+        self.bank.cases.setCurrentIndex(case)
         if was_bank:
             self.open_bank()
         if custom:
@@ -610,6 +703,8 @@ class Lab(QMainWindow):
                 self.inside.memory_seek(pos)
         if was_inside:
             self.open_internals()
+        if was_visual:
+            self.open_visual()
 
     def fold(self, i):
         self.opened.symmetric_difference_update({i})
@@ -631,7 +726,11 @@ class Lab(QMainWindow):
 
     def enter(self, keep=False):
         self.guard = True
-        self.link = 0
+        if not keep:
+            self.link = 0
+            self.watches = {lang: [] for lang in LANGS}
+        own_java = self.trace_source and self.trace_source.get("submission") == "java"
+        self.filenames["java"].setText("Solution.java" if own_java else "Main.java")
         self.sidebar_state()
         self.update_modes()
         play = self.tab == 2
@@ -653,18 +752,41 @@ class Lab(QMainWindow):
         )
         if self.trace_source:
             self.kicker.setText(t("SOLUTION TRACE   /   EXAMPLE 1", "题解对比   /   示例 1"))
-            self.title.setText(self.bank.name(self.trace_source))
+            name = self.bank.name(self.trace_source)
+            self.title.setText(
+                self.title.fontMetrics().elidedText(name, Qt.ElideRight, max(430, self.width() - 580))
+            )
+            self.title.setToolTip(name)
             self.sub.setText(
                 t(
                     "Edits here are saved separately. Select Problems to return to your submission.",
                     "此处的修改单独保存。点击「题库」返回答题页面。",
                 )
             )
+            if "submission" in self.trace_source:
+                lang = self.trace_source["submission"].title()
+                case = self.bank.case_name(self.trace_source["case_index"])
+                self.kicker.setText(
+                    t(
+                        f"{case}   /   YOUR {lang.upper()} vs REFERENCE",
+                        f"{case}   /   你的 {lang} 与参考题解",
+                    )
+                )
+                self.sub.setText(
+                    t(
+                        "Temporary copy. Return to Problems to edit your submission.",
+                        "临时副本。请返回题库修改提交代码。",
+                    )
+                )
+        else:
+            self.title.setToolTip("")
         self.prev.setVisible(not play)
         self.next.setVisible(not play)
         self.prev.setEnabled(self.index > 0)
         self.next.setEnabled(self.index < len(LESSONS) - 1)
         texts = self.drafts.get(self.key(), self.default())
+        if self.key() is None:
+            texts = self.trace_source.get("scratch", texts)
         self.stdin = texts[2]
         self.stdin_label()
         for j, lang in enumerate(LANGS):
@@ -702,6 +824,8 @@ class Lab(QMainWindow):
         title = (
             self.t("Stop", "停止")
             if busy
+            else self.t("Run    F5", "运行    F5")
+            if self.visual_open
             else self.t("Run && trace    F5", "运行并追踪    F5")
             if self.internals_open
             else self.t("Check code    F5", "检查代码    F5")
@@ -731,6 +855,9 @@ class Lab(QMainWindow):
         self.go.setIcon(QIcon(graphic("run", 18, WHITE)))
 
     def play(self):
+        if self.visual_open:
+            self.visual.play()
+            return
         if self.internals_open:
             self.inside.play()
             return
@@ -748,9 +875,19 @@ class Lab(QMainWindow):
         if self.track.value() >= self.track.maximum():
             self.stop()
         else:
-            self.seek(self.track.value() + 1, auto=True)
+            index = self.track.value() + 1
+            self.seek(index, auto=True)
+            for lang, previous, current in zip(LANGS, self.path[index - 1], self.path[index]):
+                if current >= 0 and current != previous:
+                    line = self.results[lang]["steps"][current][0]
+                    if self.edits[lang].has_breakpoint(line):
+                        self.stop()
+                        break
 
     def step(self, delta):
+        if self.visual_open:
+            self.visual.step(delta)
+            return
         if self.internals_open:
             self.inside.step(delta)
             return
@@ -762,21 +899,34 @@ class Lab(QMainWindow):
         self.link = (self.link + 1) % 3
         self.sequence()
 
+    def watch_menu(self, lang):
+        self.stop()
+        menu = QMenu(self)
+        steps = self.results.get(lang, {}).get("steps", [])
+        names = {name for _, _, items in steps for name, _, _ in items}
+        watched = self.watches[lang]
+        for name in [*watched, *sorted(names.difference(watched))]:
+            action = menu.addAction(name)
+            action.setCheckable(True)
+            action.setChecked(name in watched)
+            action.triggered.connect(lambda _, key=name: self.toggle_watch(lang, key))
+        anchor = self.watch_buttons[lang]
+        menu.exec_(anchor.mapToGlobal(anchor.rect().bottomLeft()))
+        menu.deleteLater()
+
+    def toggle_watch(self, lang, name):
+        watched = self.watches[lang]
+        if name in watched:
+            watched.remove(name)
+        else:
+            watched.append(name)
+        self.seek(self.track.value())
+
     def sequence(self, preview=False):
         self.stop()
         js, ps = [self.results.get(k, {}).get("steps", []) for k in LANGS]
-        code = self.value()
-        self.path = align(code[0], code[1], js, ps)
+        self.path = self.paths.sequence(self.link, self.value(), js, ps)
         self.sync.setText(" " + [self.t("Linked", "联动"), "Java", "Python"][self.link])
-        if self.link:
-            idx = self.link - 1
-            seen = set()
-            new = []
-            for x in self.path:
-                if x[idx] >= 0 and x[idx] not in seen:
-                    new.append((x[idx], -1) if idx == 0 else (-1, x[idx]))
-                    seen.add(x[idx])
-            self.path = new
         enabled = bool(self.path)
         for w in (self.go, self.back, self.forward_btn, self.track, self.rewind):
             w.setEnabled(enabled)
@@ -784,7 +934,13 @@ class Lab(QMainWindow):
         self.track.setRange(0, max(0, len(self.path) - 1))
         self.track.blockSignals(False)
         at = 0
-        if self.path and js and ps:
+        if (
+            self.path
+            and js
+            and ps
+            and not self.link
+            and not (self.trace_source and "submission" in self.trace_source)
+        ):
             if self.index == 0 and preview and len(self.path) > 10:
                 at = 10
             else:
@@ -810,6 +966,10 @@ class Lab(QMainWindow):
             counter = self.counter[lang]
             ed = self.edits[lang]
             n = pair[pos]
+            watched = self.watches[lang]
+            button = self.watch_buttons[lang]
+            button.setText(self.t("Watch", "监视") + (f" ({len(watched)})" if watched else ""))
+            button.setEnabled(bool(data and n >= 0 and (watched or any(s[2] for s in data["steps"]))))
             if not data or n < 0:
                 counter.setText("")
                 ed.point(data.get("line", 0) if data else 0, True)
@@ -820,29 +980,15 @@ class Lab(QMainWindow):
                 )
                 continue
             steps = data["steps"]
-            line, method, items = steps[n]
+            line, method, _ = steps[n]
             error = data["error"] and n == len(steps) - 1
             ed.point(data["line"] if error and data["line"] else line, bool(error))
             counter.setText(
                 f"{method[:18]}   ·   {self.t('Ln', '行')} {line}"
-                + ("   480+" if len(steps) >= LIMIT else "")
+                + (f"   {LIMIT}+" if data.get("trace_clipped") else "")
             )
-            old = {x[0]: x[2] for x in steps[n - 1][2]} if n else {}
-            rows = []
-            for name, typ, val in items:
-                changed = old.get(name) != val
-                rows.append(
-                    f"<tr><td width='24%'><b>{escape(name)}</b></td>"
-                    f"<td width='22%' style='color:#748198'>{escape(typ)}</td>"
-                    f"<td style='color:{PURPLE if changed else INK}'>{escape(val)}</td></tr>"
-                )
-            view.setHtml(
-                "<table cellspacing='1' cellpadding='1' width='100%'>" + "".join(rows) + "</table>"
-                if rows
-                else "<span style='color:#8391a7'>"
-                + self.t("No locals in this frame.", "当前帧暂无局部变量。")
-                + "</span>"
-            )
+            counter.setToolTip(counter.text())
+            view.setHtml(locals_html(steps, n, watched, self.t))
 
     def refresh(self, preview=False):
         t = self.t
@@ -856,7 +1002,7 @@ class Lab(QMainWindow):
                 ink = RED if data["error"] else INK
             if lang in self.jobs:
                 value = t("Running…", "运行中…")
-            out.setStyleSheet(f"color:{ink};background:transparent")
+            out.setStyleSheet(theme.css(f"color:{ink};background:transparent"))
             out.setToolTip(value[:500])
             short = value.replace("\n", "  ↵  ").replace("\t", "  ")
             out.setText(out.fontMetrics().elidedText(short, Qt.ElideRight, max(160, out.width() - 10)))
@@ -867,6 +1013,7 @@ class Lab(QMainWindow):
                     self.edits[lang].point(data["line"], True)
         a, b = (self.results.get(k) for k in LANGS)
         self.tip_head.setText(t("Python insight", "Python 要点"))
+        self.tip_body.setToolTip("")
         self.tip_body.setText(self.text(self.lesson.insight))
         self.challenge.setText(t("Try practice  →", "开始练习  →"))
         checks = b.get("checks", []) if b and self.tab == 1 else []
@@ -879,6 +1026,12 @@ class Lab(QMainWindow):
                 )
             )
             self.challenge.setText(t("Quick reference", "语法速查"))
+            if self.trace_source and "submission" in self.trace_source:
+                expected = self.trace_source["expected"]
+                self.tip_head.setText(t("Expected result", "期望结果"))
+                self.tip_body.setText(expected if len(expected) <= 90 else expected[:89] + "…")
+                self.tip_body.setToolTip(expected)
+                self.challenge.setText(t("Back to Problems", "返回题库"))
         if self.tab == 1:
             self.tip_head.setText(t("Your challenge", "练习任务"))
             self.tip_body.setText(
@@ -942,10 +1095,15 @@ class Lab(QMainWindow):
         self.compare.setText(" " + badge_text)
         self.compare.setIcon(QIcon(graphic(symbol, 17, ink)))
         self.compare.setStyleSheet(
-            f"QPushButton#secondary{{background:{bg};color:{ink};border:0;font-size:13px;padding:6px 10px}}"
+            theme.css(
+                f"QPushButton#secondary{{background:{bg};color:{ink};border:0;font-size:13px;padding:6px 10px}}"
+            )
         )
 
     def run(self):
+        if self.visual_open:
+            self.visual.run()
+            return
         if self.internals_open:
             self.inside.run()
             return
@@ -961,15 +1119,17 @@ class Lab(QMainWindow):
         if not self.jobs:
             self.start_jobs([lang])
 
-    def start_jobs(self, langs):
+    def start_jobs(self, langs, visual_request=None):
         self.stop()
         self.persist()
         for lang in langs:
-            code = self.edits[lang].toPlainText()
+            code = visual_request["code"] if visual_request else self.edits[lang].toPlainText()
             self.results.pop(lang, None)
             temp = tempfile.TemporaryDirectory(prefix="j2p-")
             d = Path(temp.name)
-            req = dict(lang=lang, code=code, stdin=self.stdin)
+            req = visual_request or dict(lang=lang, code=code, stdin=self.stdin)
+            if lang == "java" and self.trace_source and self.trace_source.get("submission") == "java":
+                req["solution"] = True
             if lang == "python" and self.tab == 1:
                 req["cases"] = self.lesson.cases
             (d / "in.json").write_text(json.dumps(req), encoding="utf-8")
@@ -994,7 +1154,8 @@ class Lab(QMainWindow):
             timer.start()
             proc.start(sys.executable, args)
         self.set_run()
-        self.refresh()
+        if visual_request is None:
+            self.refresh()
 
     def finish(self, lang, proc, reason):
         job = self.jobs.get(lang)
@@ -1024,6 +1185,10 @@ class Lab(QMainWindow):
                 temp.cleanup()
             except OSError:
                 pass
+        if lang == "visual":
+            self.visual.finished(None if reason == "cancel" else res)
+            self.set_run()
+            return
         if code == self.edits[lang].toPlainText():
             self.results[lang] = res
             self.codes[lang] = code
@@ -1035,6 +1200,8 @@ class Lab(QMainWindow):
         self.refresh()
 
     def cancel(self):
+        if self.visual_open:
+            self.visual.pause()
         if self.internals_open:
             self.inside.cancel()
         if self.in_bank:
@@ -1045,6 +1212,7 @@ class Lab(QMainWindow):
 
     def closeEvent(self, event):
         self.cancel()
+        self.visual.save()
         self.inside.save()
         self.bank.save()
         self.persist()
@@ -1054,7 +1222,7 @@ class Lab(QMainWindow):
         self.stop()
         w = QDialog(self)
         w.setWindowTitle(title)
-        w.setStyleSheet("QDialog{background:white}")
+        w.setStyleSheet(theme.css("QDialog{background:white}"))
         outer = layout(w, True, 14, (24, 20, 24, 22))
         outer.addWidget(label(title, 22, INK, 700))
         note = label(intro, 14, MUTED)
@@ -1065,7 +1233,7 @@ class Lab(QMainWindow):
 
     def info(self, title, intro, body):
         d, outer = self.dialog(title, intro)
-        view = QTextBrowser()
+        view = theme.Browser()
         view.setHtml(
             "<style>h3 {color:#6245d8;font-size:16px;} p{font-size:14px}pre {font-family:Consolas;font-size:14px;white-space:pre-wrap}</style>"
             + body
@@ -1104,8 +1272,8 @@ class Lab(QMainWindow):
             parts.append(f"<h3>{name}</h3><pre>{escape(data['output'] or '∅')}</pre>")
             if data["error"]:
                 parts.append(f"<pre style='color:{RED}'>{escape(data['error'])}</pre>")
-            if len(data["steps"]) >= LIMIT:
-                parts.append(t("Trace limited to 480 steps.", "执行轨迹最多显示 480 步。"))
+            if data.get("trace_clipped"):
+                parts.append(t(f"Trace limited to {LIMIT} steps.", f"执行轨迹最多显示 {LIMIT} 步。"))
         self.info(
             t("Results", "结果"),
             t(
@@ -1127,7 +1295,10 @@ class Lab(QMainWindow):
         if self.tab == 0:
             self.navigate(tab=1)
         elif self.tab == 2:
-            self.reference()
+            if self.trace_source and "submission" in self.trace_source:
+                self.open_bank()
+            else:
+                self.reference()
         else:
             checks = self.results.get("python", {}).get("checks", [])
             if checks and all(r[3] for r in checks) and self.index < len(LESSONS) - 1:
@@ -1229,7 +1400,7 @@ class Lab(QMainWindow):
             for k, (a, b) in enumerate(item.choices):
                 answers[k].setText(f"Java  {a}    ·    Python  {b}")
                 answers[k].setEnabled(True)
-                answers[k].setStyleSheet("")
+                answers[k].setStyleSheet(theme.css(""))
             info.setText(t("Select an answer to check your reasoning.", "选择答案，检验你的理解。"))
             prev.setEnabled(idx > 0)
             nxt.setText(t("Finish", "完成") if i == len(QUIZ) - 1 else t("Next", "下一题"))
@@ -1243,10 +1414,10 @@ class Lab(QMainWindow):
                 info.setText(t("Correct!  ", "回答正确！  ") + self.text(q.reason))
                 for b in answers:
                     b.setEnabled(False)
-                answers[k].setStyleSheet("color:#087f62;background:#e1f8ef;")
+                answers[k].setStyleSheet(theme.css("color:#087f62;background:#e1f8ef;"))
             else:
                 info.setText(t("Try again.  ", "再试一次。  ") + self.text(q.reason))
-                answers[k].setStyleSheet("color:#bc3350;background:#ffebee;")
+                answers[k].setStyleSheet(theme.css("color:#bc3350;background:#ffebee;"))
 
         for i in range(3):
             b = btn(kind="secondary")
@@ -1261,7 +1432,15 @@ class Lab(QMainWindow):
     def guide(self):
         t = self.t
         self.inside.pause()
+        self.visual.pause()
         content = [
+            (
+                t("Visualize", "算法可视化"),
+                t(
+                    "Choose an example or send Python from the editor menu. Edit the JSON value available as data and press F5. F6 plays the recording. F8 marks a replay breakpoint. Click a cell to pin it or a call to visit it. Drag a panel divider to resize it, or double-click to reset.",
+                    "选择示例或通过编辑器菜单导入 Python 代码。修改 JSON 数据（变量 data），按 F5 运行，F6 回放，F8 设置回放断点。单击元素置顶，单击调用节点跳转。拖动分隔条调整面板宽度，双击重置。",
+                ),
+            ),
             (
                 t("Internals", "底层原理"),
                 t(
@@ -1272,8 +1451,8 @@ class Lab(QMainWindow):
             (
                 t("Problems", "题库"),
                 t(
-                    "Complete the Solution method. Run examples tries two cases. F5 checks all local cases and records progress for the selected language. Open Solution → Trace both for a side-by-side walkthrough. These tests are independent of LeetCode. Only run trusted code.",
-                    "请补全 Solution 方法。「运行示例」检查两个示例，F5 检查全部本地用例，并按语言记录通过情况。在「题解」中选择「对比执行」可逐步对比两种语言。测试用例为本地自编，与力扣评测独立。请只运行可信代码。",
+                    "Complete the Solution method. F5 grades all built-in cases. Select Custom to save your own JSON input and expected result. Run case checks one input. Trace case runs a temporary copy of your submission alongside the other language’s solution. Return to Problems to edit the draft. Only run trusted code.",
+                    "请补全 Solution 方法。F5 评测全部内置用例。「自定义」可保存 JSON 输入和期望结果。「运行此例」只检查所选用例。「追踪此例」运行当前代码的临时副本和另一种语言的参考题解。请返回题库修改草稿。请只运行可信代码。",
                 ),
             ),
             (
@@ -1286,8 +1465,8 @@ class Lab(QMainWindow):
             (
                 t("Execution trace", "执行轨迹"),
                 t(
-                    "Markers show the next line. Locals are captured before it executes. Output shows the finished run. Linked mode aligns similar operations and variable values, holding one side when the other has extra steps. Use the Linked button for independent stepping.",
-                    "标记指向即将执行的行，局部变量显示执行前的值。输出显示最终结果。联动会根据语句和变量相似度匹配步骤，多余步骤在另一侧停留。点击联动可切换为独立步进。",
+                    "Click a line number or press F8 in an editor to toggle a replay breakpoint. F6 plays to the next marked step. Watch pins local variables above the others. Values are from before the highlighted line. The program has already run. Linked aligns similar operations. Click it for independent stepping.",
+                    "点击行号或在编辑器中按 F8 切换回放断点。F6 播放到下一个断点。「监视」可置顶局部变量。变量值取自高亮行执行前，程序此时已运行完毕。联动会对齐相似操作，点击可切换为独立步进。",
                 ),
             ),
             (
@@ -1307,8 +1486,8 @@ class Lab(QMainWindow):
             (
                 t("Limits", "运行限制"),
                 t(
-                    "The first 480 traced lines and about 32 KB of output are retained. Large objects are summarized. Stepping covers main-thread Main classes in Java and main.py frames in Python.",
-                    "最多保留前 480 个执行步骤及约 32 KB 输出，大对象将简化显示。Java 跟踪主线程的 Main 类，Python 跟踪 main.py。",
+                    f"Paired traces keep the first {LIMIT} steps and about 32 KB of output per side. Large values are summarized. Java follows Main or the submitted Solution. Python follows main.py.",
+                    f"双栏追踪每侧最多保留前 {LIMIT} 步及约 32 KB 输出，大对象将简化显示。Java 跟踪 Main 或提交的 Solution 类，Python 跟踪 main.py。",
                 ),
             ),
             (
@@ -1363,6 +1542,10 @@ class Lab(QMainWindow):
         menu = QMenu(self)
         if lang == "python":
             menu.addAction(
+                self.t("Visualize algorithm…", "算法可视化…"),
+                lambda: self.visual.import_program(self.edits["python"].toPlainText(), self.stdin),
+            )
+            menu.addAction(
                 self.t("Inspect in Memory lab…", "在内存实验室查看…"),
                 lambda: self.inside.import_program(self.edits["python"].toPlainText()),
             )
@@ -1388,6 +1571,9 @@ class Lab(QMainWindow):
         e.setFocus()
 
     def export_active(self):
+        if self.visual_open:
+            self.visual.export()
+            return
         if self.internals_open:
             self.inside.export()
             return
@@ -1397,9 +1583,7 @@ class Lab(QMainWindow):
         self.export("java" if self.edits["java"].hasFocus() else "python")
 
     def export(self, lang):
-        path, _ = QFileDialog.getSaveFileName(
-            self, self.t("Export", "导出"), "Main.java" if lang == "java" else "main.py"
-        )
+        path, _ = QFileDialog.getSaveFileName(self, self.t("Export", "导出"), self.filenames[lang].text())
         if path:
             try:
                 Path(path).write_text(self.edits[lang].toPlainText(), encoding="utf-8")
@@ -1435,13 +1619,17 @@ class Lab(QMainWindow):
 
 
 def create_app():
+    # The Windows offscreen plugin needs a font directory for reliable text metrics.
+    if os.name == "nt" and os.getenv("QT_QPA_PLATFORM") == "offscreen":
+        os.environ.setdefault("QT_QPA_FONTDIR", str(Path(os.environ["WINDIR"]) / "Fonts"))
     QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
     QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
     app = QApplication(sys.argv)
     app.setApplicationName("Java2Python Lab")
+    app.setApplicationVersion(__version__)
     app.setStyle("Fusion")
     app.setFont(font(14))
-    app.setStyleSheet(STYLE)
+    app.setStyleSheet(theme.stylesheet())
     app.setWindowIcon(QIcon(graphic("brand", 64)))
     return app
 
@@ -1455,7 +1643,10 @@ def launch():
     client = QLocalSocket()
     client.connectToServer(name)
     if client.waitForConnected(200):
-        if "--memory" in sys.argv:
+        if "--visualize" in sys.argv:
+            client.write(b"visual")
+            client.waitForBytesWritten(200)
+        elif "--memory" in sys.argv:
             client.write(b"memory")
             client.waitForBytesWritten(200)
         client.disconnectFromServer()
@@ -1470,10 +1661,14 @@ def launch():
         while server.hasPendingConnections():
             incoming = server.nextPendingConnection()
             if incoming.bytesAvailable() or incoming.waitForReadyRead(100):
-                if bytes(incoming.read(6)) == b"memory" and not (w.jobs or w.bank.job or w.inside.job):
-                    w.open_internals()
-                    if not w.inside.memory:
-                        w.inside.open_memory()
+                command = bytes(incoming.read(6))
+                if not (w.jobs or w.bank.job or w.inside.job):
+                    if command == b"visual":
+                        w.open_visual()
+                    elif command == b"memory":
+                        w.open_internals()
+                        if not w.inside.memory:
+                            w.inside.open_memory()
             incoming.deleteLater()
         if w.isMinimized():
             w.showNormal()
@@ -1483,7 +1678,9 @@ def launch():
     server.newConnection.connect(reveal)
     rect = app.primaryScreen().availableGeometry()
     w.resize(min(1530, rect.width() - 40), min(925, rect.height() - 65))
-    if "--memory" in sys.argv:
+    if "--visualize" in sys.argv:
+        w.open_visual()
+    elif "--memory" in sys.argv:
         w.open_internals()
         w.inside.open_memory()
     elif "--internals" in sys.argv:

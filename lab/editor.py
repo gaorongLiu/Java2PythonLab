@@ -2,9 +2,18 @@
 
 import re
 from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QPainter, QColor, QTextCursor, QTextFormat, QSyntaxHighlighter, QPolygon
+from PyQt5.QtGui import (
+    QPainter,
+    QColor,
+    QTextCursor,
+    QTextFormat,
+    QSyntaxHighlighter,
+    QPolygon,
+    QTextBlockUserData,
+)
 from PyQt5.QtCore import QPoint
 from PyQt5.QtWidgets import QPlainTextEdit, QWidget, QTextEdit
+from lab import theme
 from lab.paint import font, PURPLE, RED
 
 JKEY = "static class void return if else for while do int char float boolean double long byte short public protected private import package new try catch finally throw throws final var this extends implements interface break continue default switch case"
@@ -40,13 +49,20 @@ class Highlighter(QSyntaxHighlighter):
 
     def highlightBlock(self, text):
         for m in self.rx.finditer(text):
-            self.setFormat(m.start(), len(m[0]), QColor(self.colors[m.lastgroup]))
+            self.setFormat(m.start(), len(m[0]), theme.ink(self.colors[m.lastgroup]))
 
 
 class Numbers(QWidget):
     def __init__(self, editor):
         super().__init__(editor)
         self.e = editor
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton and self.e.replay:
+            block = self.e.cursorForPosition(QPoint(0, event.y())).block()
+            rect = self.e.blockBoundingGeometry(block).translated(self.e.contentOffset())
+            if rect.top() <= event.y() < rect.bottom():
+                self.e.toggle_breakpoint(block)
 
     def paintEvent(self, e):
         p = QPainter(self)
@@ -60,10 +76,14 @@ class Numbers(QWidget):
             line = block.blockNumber() + 1
             hue = RED if editor.error else PURPLE
             hit = line == editor.marker
-            if hit:
+            if block.userData() is not None:
+                p.setPen(QColor(PURPLE) if hit else Qt.NoPen)
+                p.setBrush(QColor(RED))
+                p.drawEllipse(QPoint(10, round(rect.center().y())), 5, 5)
+            elif hit:
                 y = round(rect.center().y())
                 p.setPen(Qt.NoPen)
-                p.setBrush(QColor(hue))
+                p.setBrush(theme.ink(hue))
                 p.drawPolygon(QPolygon([QPoint(7, y - 5), QPoint(14, y), QPoint(7, y + 5)]))
             p.setPen(QColor(hue if hit else "#9ca7b9"))
             p.drawText(
@@ -79,9 +99,10 @@ class Numbers(QWidget):
 
 
 class Editor(QPlainTextEdit):
-    def __init__(self, java=False):
+    def __init__(self, java=False, replay=False):
         super().__init__()
         self.java = java
+        self.replay = replay
         self.setObjectName("source")
         self.setLineWrapMode(self.NoWrap)
         self.setMinimumSize(120, 80)
@@ -93,6 +114,15 @@ class Editor(QPlainTextEdit):
         self.size_font(15)
         self.updateRequest.connect(lambda *_: self.numbers.update())
         self.textChanged.connect(lambda: self.point(0))
+
+    def toggle_breakpoint(self, block):
+        if self.replay and block.isValid():
+            block.setUserData(QTextBlockUserData() if block.userData() is None else None)
+            self.numbers.update()
+
+    def has_breakpoint(self, line):
+        block = self.document().findBlockByNumber(line - 1)
+        return block.isValid() and block.userData() is not None
 
     def size_font(self, size):
         self.setFont(font(size, mono=True))
@@ -110,7 +140,7 @@ class Editor(QPlainTextEdit):
         if block is not None and block.isValid():
             sel = QTextEdit.ExtraSelection()
             sel.cursor = QTextCursor(block)
-            sel.format.setBackground(QColor("#ffe6ea" if error else "#eeeaff"))
+            sel.format.setBackground(theme.surface("#ffe6ea" if error else "#eeeaff"))
             sel.format.setProperty(QTextFormat.FullWidthSelection, True)
             marks.append(sel)
             if reveal:
@@ -126,6 +156,9 @@ class Editor(QPlainTextEdit):
         c = self.textCursor()
         before = c.block().text()[: c.positionInBlock()]
         k = event.key()
+        if k == Qt.Key_F8 and self.replay:
+            self.toggle_breakpoint(c.block())
+            return
         if k in (Qt.Key_Tab, Qt.Key_Backtab):
             if not c.hasSelection() and k == Qt.Key_Tab:
                 self.insertPlainText(" " * (4 - len(before) % 4))

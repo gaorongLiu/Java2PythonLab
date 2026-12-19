@@ -5,9 +5,9 @@ import time
 from pathlib import Path
 from unittest.mock import patch
 import unittest
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import QPoint, Qt
 from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QApplication, QDialog, QPushButton
+from PyQt5.QtWidgets import QApplication, QDialog, QMenu, QPushButton
 
 from lab.window import Lab, create_app
 from lab.lessons import LESSONS
@@ -67,6 +67,48 @@ class Desktop(unittest.TestCase):
         QTest.qWait(670)
         self.assertGreater(w.track.value(), 0)
         w.stop()
+
+    def test_watch_and_pause_at_breakpoint(self):
+        w = self.w
+        editor = w.edits["python"]
+        block = editor.document().findBlockByNumber(4)
+        rect = editor.blockBoundingGeometry(block).translated(editor.contentOffset())
+        QTest.mouseClick(editor.numbers, Qt.LeftButton, pos=QPoint(10, round(rect.center().y())))
+        self.assertTrue(editor.has_breakpoint(5))
+
+        def choose(menu, *args):
+            next(action for action in menu.actions() if action.text() == "total").trigger()
+
+        with patch.object(QMenu, "exec_", choose):
+            w.watch_buttons["python"].click()
+        self.assertEqual(w.watches["python"], ["total"])
+        w.seek(0)
+        self.assertIn("Out of scope", w.vars["python"].toPlainText())
+        w.play()
+        stops = []
+        for _ in range(len(w.path) - 1):
+            w.forward()
+            if not w.player.isActive():
+                stops.append(w.track.value())
+                self.assertEqual(editor.marker, 5)
+                self.assertIn("★ total", w.vars["python"].toPlainText())
+                w.play()
+        w.stop()
+        self.assertEqual(len(stops), 3)
+        w.seek(stops[1])
+        w.translate()
+        editor = w.edits["python"]
+        self.assertEqual(w.track.value(), stops[1])
+        self.assertEqual(editor.marker, 5)
+        self.assertTrue(editor.has_breakpoint(5))
+        self.assertEqual(w.watches["python"], ["total"])
+        cursor = editor.textCursor()
+        cursor.setPosition(editor.document().findBlockByNumber(4).position())
+        editor.setTextCursor(cursor)
+        QTest.keyClick(editor, Qt.Key_F8)
+        self.assertFalse(editor.has_breakpoint(5))
+        w.navigate(index=1)
+        self.assertFalse(w.watches["python"])
 
     def test_playground_shared_input(self):
         w = self.w

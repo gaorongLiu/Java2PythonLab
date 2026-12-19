@@ -1,6 +1,38 @@
-# Java2Python Lab 3.1
+# Java2Python Lab 3.3
 
 A local desktop workbook for Java developers learning Python. Open the **Start Java2Python Lab** shortcut or extract the portable ZIP and start **Java2Python Lab.exe** with its **_internal** folder beside it. The Windows build includes Python 3.10. Live Java runs need a full **JDK 17 or newer** with both `java` and `javac` on PATH. Lessons have recorded examples for immediate exploration.
+
+## Visualize an algorithm
+
+Open **Visualize** or launch with `--visualize`. Seven examples cover binary search, two pointers, sliding windows, stacks, dictionaries, edit distance and recursion. **My code** starts with an editable bubble sort. All eight include recordings you can explore offline.
+
+![Binary search showing the active range, midpoint, Python source and recorded local variables](visualize.png)
+
+1. Choose **Binary search**. Change the JSON input to `[[2, 5, 8, 12, 17, 23, 36], 17]`. The Python script receives that value as `data`. Edit the source or input and press **F5** to record a fresh run.
+2. Press **F6** to play or pause, **F9/F10** to step, or drag the timeline. Click a line number or press **F8** to set a replay breakpoint. The marker shows the next line or a recorded return. The final output belongs to the completed run.
+3. Select a variable above the diagram. Click a cell to pin its value, then choose **Next change** to skip to the next change in values or pointers. Array pointers use common local names such as `left`, `right`, `lo`, `hi`, `mid`, `i` and `j`.
+4. Try **Recursion** and select a node to revisit the start of a call. The tree grows with the recording and displays return values as calls finish.
+
+![A Fibonacci call tree in dark mode showing active and completed calls](recursion-dark.png)
+
+Use **From Playground**, the Python editor's **Visualize algorithm** menu item, or the chart button above a Python problem submission to copy code into **My code**. A problem copy receives the selected case's arguments as `data`. Imports and saved drafts wait for **F5**. **Ctrl+S** exports the Python script with its current JSON input. Only run trusted code. The worker inherits your file and network permissions.
+
+Visualize records Python execution on the main thread. It retains up to 1,200 events or 180 calls, with up to eight collections and 320 cells per snapshot. Large values are summarized. The display supports built-in lists, tuples, strings and dictionaries. Drafts stay in `visuals.json` alongside the other progress files.
+
+Use the moon or sun in the header to switch themes. Drag the divider between panels to resize them or double-click it to restore the default width. These preferences are saved locally.
+
+## Debug a failing case
+
+![Two Sum paused at the second dictionary lookup with the watched value showing index zero](trace-case.png)
+
+1. In **Problems**, search for **#1 Two Sum**. Try the Python solution with `if seen.get(target - x):` in place of `if target - x in seen:`. Choose **Run examples**. The second example fails because the matching index is zero.
+2. Select **Trace case** to run that input again with your submission and the other language's reference solution. The two editors contain temporary copies. Use **Problems** to return to your original draft. The comparison checks printed text. Use **Run case** for the problem's answer rules, including order-independent results.
+3. In the Python editor, click the line number beside the lookup or press **F8** on that line. Select **Watch → seen** under Python locals. Press **F6** twice, waiting for each pause. On the second visit, the dictionary contains `{6: 0}`. The lookup succeeds but the condition treats zero as false.
+4. Return to **Problems**, fix the condition and choose **Run case**. Press **F5** to grade every built-in case. Only the full suite earns credit.
+
+Use **Custom** to save extra cases per problem. For Two Sum, enter `[[2, 7, 11], 9]` as the JSON argument array and `[0, 1]` as the expected result. Both languages share these inputs. Select a saved case and choose **Custom** again to edit, duplicate or delete it.
+
+Breakpoints pause **recorded playback**. The program has already executed, including any side effects. Watches pin recorded values by name for the current pair of editors. Both controls work in Learn, Practice and Playground, including problem traces.
 
 ## Watch your Python code run
 
@@ -79,7 +111,7 @@ The app opens in **Problems**. The [full index](PROBLEMS.md) lists 16 Easy, 32 M
 
 1. Start with **#42 Trapping Rain Water**, or enter a number in search and press **Enter**. Prefix a number with `#` for an exact match. Filter by difficulty, topic or status. The star saves a problem for later.
 2. Keep the supplied `Solution` method signature and replace the unfinished body. Switch between **Python** and **Java** at any time. Each problem keeps two separate drafts. **Ctrl+S** exports the active draft. Reset is undoable with **Ctrl+Z**.
-3. **Run examples** tries the first two cases. **F5** runs the entire local set for the active language. The first failing case opens automatically. Use the case menu to review the others or read printed output under **Console**. The checker compares values and honors order-independent outputs where applicable. Complexity goals are study targets.
+3. **Run examples** tries the first two cases. **F5** runs every built-in case for the active language. The first failing case opens automatically. Use the case menu to review the others or read printed output under **Console**. The checker compares values and honors order-independent outputs where applicable. Complexity goals are study targets.
 4. **Hint** includes a Java-to-Python note. **Solution → Trace both** opens example 1 in the side-by-side debugger. Press **F10** to advance or **F6** to play. Trace edits are stored separately from your submission and regular Playground drafts. Returning to a modified trace requires **F5** to execute it.
 5. Checkmarks on each language record which versions have passed. The total counts a problem once, even if both pass. **Attempted** shows unfinished problems you have run. **Random from results** respects every active filter.
 
@@ -114,11 +146,19 @@ Try a sequence that builds on one idea.
 
 The Java helper compiles with debug metadata and uses the Java Debug Interface to inspect main-thread execution in `Main` and its nested classes. The Python runner uses `sys.settrace` on frames from `main.py`. The trace pairs similar operations, method names and local values. It preserves individual line events and may hold one side still for an extra step. This alignment is a teaching aid. Equal sample outputs do not establish that two programs are equivalent for every input.
 
-The programs run in separate child processes using temporary working directories. **Run only code you trust.** They retain your account's file and network permissions. Timeouts are 14 seconds for Java and 4.5 seconds for Python. Traces keep up to 480 steps and summarize up to 20 local variables per frame. Outputs are limited to approximately 32 KB. The packaged Python environment supports the included lessons and common standard-library modules. Use the source build if you need additional packages.
+The programs run in separate child processes using temporary working directories. **Run only code you trust.** They retain your account's file and network permissions. Timeouts are 14 seconds for Java and 4.5 seconds for Python. Paired traces keep up to 1,200 steps per side and summarize up to 20 local variables per frame. Outputs are limited to approximately 32 KB. The packaged Python environment supports the included lessons and common standard-library modules. Use the source build if you need additional packages.
 
 Lessons, trace edits, shared input, language preference and quiz progress stay in `%LOCALAPPDATA%\Java2Python Lab\progress.json`. Problem drafts, stars and per-language progress use `problems.json` in the same folder. The app never executes saved drafts on startup. Use **Ctrl+S** for permanent copies. Launch with `--learn` to go directly to the original lessons.
 
 ## 中文快速入门
+
+选择 **可视化** 或使用 `--visualize` 启动，探索二分查找、双指针、滑动窗口、栈、哈希表、编辑距离和递归。「我的代码」内置冒泡排序。修改 JSON 输入（变量 `data`）或 Python 代码后按 **F5** 录制。**F6** 播放或暂停，**F9/F10** 单步回放，**F8** 切换回放断点。点击单元格可置顶数值，点击调用树节点可跳到该次调用。每次最多记录 1,200 个事件或 180 次调用。
+
+从自由编程的 Python 编辑器菜单或题库 Python 编辑器上方的图表按钮导入代码。导入只复制草稿，按 **F5** 才会执行。请只运行可信代码。点击顶栏的月亮或太阳切换主题，拖动面板分隔条调整宽度，双击恢复默认比例。
+
+在题库中选择失败的用例，点击「追踪此例」即可用相同输入运行当前提交的临时副本和另一种语言的参考题解。单击行号或在编辑器中按 **F8** 设置回放断点，按 **F6** 播放到下一处断点。程序已执行完毕，暂停回放不会撤销副作用。选择「监视」可置顶局部变量。回到题库修改原始代码。双栏追踪每侧最多保留 1,200 步。
+
+点击「自定义」填写 JSON 参数数组和期望结果。例如第 1 题可输入 `[[2, 7, 11], 9]` 和 `[0, 1]`。两种语言共用自定义用例。选中后再次点击「自定义」即可修改、另存或删除。「运行此例」仅检查当前用例，只有按 **F5** 通过全部内置用例才计入进度。
 
 进入 **底层原理 → 内存实验室**，粘贴代码或打开 UTF-8 的 .py 文件。选择 **实时单步** 在执行第一条指令前暂停。F10 前进，F9 回看，F6 自动播放或暂停，可在按行和按指令间切换。回看只显示历史快照，不能撤销写入文件等副作用。F5 可直接执行并记录回放。运行时按 Esc 或 F5 停止。点击 **执行到结束** 会继续执行剩余代码。
 
@@ -130,7 +170,7 @@ Lessons, trace edits, shared input, language preference and quiz progress stay i
 
 新版默认进入 **题库**，含简单 16 题、中等 32 题、困难 24 题，共 563 个本地测试用例。[题目索引](PROBLEMS.md) 中的链接可打开力扣原题。题目概述、示例讲解、迁移技巧、题解和测试用例均为本项目编写，程序不会自动提交到力扣，本地通过也不保证在线评测通过。
 
-输入题号并按回车可跳转，输入 `#42` 可精确搜索「接雨水」。保留 Solution 中的方法签名，填写函数体。**运行示例** 检查前两个用例，按 **F5** 检查全部本地用例。失败后自动定位到第一个失败用例。两种语言分别保存草稿与通过记录，同一道题只计入总数一次。打开 **提示** 查看 Java 到 Python 的迁移技巧。点击 **题解 → 对比执行** 可逐步对比两个参考程序的第一个示例，不会覆盖自由编程草稿。
+输入题号并按回车可跳转，输入 `#42` 可精确搜索「接雨水」。保留 Solution 中的方法签名，填写函数体。**运行示例** 检查前两个用例，按 **F5** 检查全部内置用例。失败后自动定位到第一个失败用例。两种语言分别保存草稿与通过记录，同一道题只计入总数一次。打开 **提示** 查看 Java 到 Python 的迁移技巧。点击 **题解 → 对比执行** 可逐步对比两个参考程序的第一个示例，不会覆盖自由编程草稿。
 
 顶栏点击 **English** 切换为简体中文。**学习** 中可以对照两种语言的代码，用 F9 / F10 回放。变量值对应高亮语句执行之前，输出框显示整次运行的最终结果。点击 **联动** 可切换为单侧步进。
 
@@ -148,12 +188,16 @@ python -m venv .venv
 javac --release 17 -encoding UTF-8 -d jvm jvm\LabTrace.java
 .\.venv\Scripts\python.exe tools\build_bank.py
 .\.venv\Scripts\python.exe tools\record_internals.py
+.\.venv\Scripts\python.exe tools\record_algorithms.py
 .\.venv\Scripts\python.exe prepare.py
 .\.venv\Scripts\python.exe main.py
 ```
 
 Close the packaged app before rebuilding. Run `.\build.ps1 -Test` to compile the debugger helper, cross-check the full bank in both languages, verify all lesson pairs, regenerate the previews, package the app and run the tests against the packaged worker. Run `.\.venv\Scripts\python.exe release.py` to build, extract and smoke-test the portable ZIP.
 
+The Windows workflow in `.github/workflows/windows.yml` checks the packaged workers, runs the source tests and smoke-tests the ZIP on pushes and pull requests. Set the ZIP version in `lab/__init__.py` before packaging.
+
+- `lab/cases.py` validates custom inputs and builds runnable pairs. `lab/replay.py` caches the most recent linked path and renders pinned variables. Long traces use a narrow band around the diagonal to limit alignment work. Each side still visits every recorded step.
 - `lab/lessons.py` holds the 16 paired lessons and 69 practice cases. `lab/quiz.py` holds the six prediction questions.
 - `lab/heaptrace.py` captures bounded snapshots and coordinates live stops. `lab/memory_view.py` draws the graph and its memory history. The test suite checks aliasing, cycles, weak references, address reuse and playback without repeating side effects.
 - `lab/inside_lessons.py` contains the 12 Internals lessons, `lab/diagrams.py` draws their diagrams and `lab/internals.py` connects them to the inspector in `lab/microscope.py`. The build uses `tools/record_internals.py` and `tools/compare_vms.py` to verify the sample outputs and save compiled instruction listings. Rebuilding needs a full JDK with `javap`.

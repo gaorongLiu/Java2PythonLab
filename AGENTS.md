@@ -30,6 +30,7 @@ Edit the source material and regenerate the affected files.
 
 - After changing `tools/*.txt`, `tools/notes.py`, `tools/extra.py`, or `lab/sources.py`, run `python tools/build_bank.py` to verify both languages and rebuild `lab/bank.json` and `PROBLEMS.md`.
 - Run `python prepare.py` for paired lesson previews and `python tools/record_internals.py` for Internals previews.
+- Edit `lab/algorithms.py` for Visualize examples. Run `python tools/record_algorithms.py` to verify their outputs and refresh the recordings.
 
 ## Coding Style
 

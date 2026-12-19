@@ -12,20 +12,22 @@ from PyQt5.QtWidgets import (
     QApplication,
     QComboBox,
     QLineEdit,
+    QPlainTextEdit,
     QListWidget,
     QListWidgetItem,
     QSizePolicy,
     QStackedWidget,
     QStyledItemDelegate,
-    QTextBrowser,
     QWidget,
     QFileDialog,
     QMessageBox,
     QAbstractItemView,
 )
-from lab.paint import font, layout, box, rule, btn, label, INK, PURPLE, MUTED, GREEN, RED, graphic
+from lab import theme
+from lab.paint import Panels, font, layout, box, rule, btn, label, INK, PURPLE, MUTED, GREEN, RED, graphic
 from lab.editor import Editor
-from lab.checker import invocation
+from lab.cases import trace_pair, valid_case
+from lab.checker import JAVA_TYPES
 
 BANK = json.loads(Path(__file__).with_name("bank.json").read_text(encoding="utf-8"))
 BY_ID = {p["id"]: p for p in BANK}
@@ -63,26 +65,7 @@ def args_text(p, args):
 
 def reference_pair(p):
     """Turn the two reference methods into runnable sample programs."""
-    first = p["cases"][0][0]
-    call = invocation(p, first, "Main")
-    if p["ret"] == "A":
-        call = "Arrays.toString(" + call + ")"
-    if p["ret"] == "M":
-        call = "Arrays.deepToString(" + call + ")"
-    java = p["java"].replace("class Solution {", "public class Main {", 1).rstrip()[:-1]
-    java += (
-        "    public static void main(String[] args) {\n        System.out.println(" + call + ");\n    }\n}\n"
-    )
-    python = p["python"] + "\nanswer = Solution()." + p["method"] + "(" + ", ".join(map(repr, first)) + ")\n"
-    if p["ret"] == "B":
-        python += "print(str(answer).lower())\n"
-    elif p["ret"] == "L":
-        python += "print('[' + ', '.join(answer) + ']')\n"
-    elif p["ret"] == "G":
-        python += 'print("[" + ", ".join("[" + ", ".join(group) + "]" for group in answer) + "]")\n'
-    else:
-        python += "print(answer)\n"
-    return [java, python, ""]
+    return trace_pair(p, p["cases"][0][0])
 
 
 class ProblemList(QStyledItemDelegate):
@@ -104,20 +87,20 @@ class ProblemList(QStyledItemDelegate):
         w = option.rect.width()
         if selected:
             painter.setPen(Qt.NoPen)
-            painter.setBrush(QColor("#eeebff"))
+            painter.setBrush(theme.surface("#eeebff"))
             painter.drawRoundedRect(QRectF(1, 1, w - 2, 55), 9, 9)
         painter.setFont(font(14, 600 if selected else 500))
-        painter.setPen(QColor(PURPLE if selected else INK))
+        painter.setPen(theme.ink(PURPLE if selected else INK))
         txt = b.name(q)
         painter.drawText(12, 23, painter.fontMetrics().elidedText(txt, Qt.ElideRight, w - 42))
         painter.setFont(font(12, 600))
-        painter.setPen(QColor(LEVELS[q["level"]][1]))
+        painter.setPen(theme.ink(LEVELS[q["level"]][1]))
         painter.drawText(12, 43, b.level(q))
-        painter.setPen(QColor(MUTED))
+        painter.setPen(theme.ink(MUTED))
         painter.setFont(font(12))
         painter.drawText(73 if not b.lab.cn else 54, 43, b.lab.text(TOPICS[q["topic"]]))
         if no in b.pins:
-            painter.setPen(QColor("#d08700"))
+            painter.setPen(theme.ink("#d08700"))
             painter.setFont(font(15))
             painter.drawText(w - 27, 23, "★")
         if no in b.solved:
@@ -136,7 +119,7 @@ def diagram(p):
 
     values = p["cases"][0][0][0]
     pix = QPixmap(640, 248)
-    pix.fill(QColor("#f5f6fc"))
+    pix.fill(theme.surface("#f5f6fc"))
     paint = QPainter(pix)
     paint.scale(2, 2)
     paint.setRenderHint(QPainter.Antialiasing)
@@ -152,7 +135,7 @@ def diagram(p):
         paint.setBrush(QColor("#6550cf"))
         if h:
             paint.drawRoundedRect(QRectF(x + 1, 100 - h * unit, step - 2, h * unit), 2, 2)
-        paint.setPen(QColor("#444663"))
+        paint.setPen(theme.ink("#444663"))
         paint.setFont(font(12, 600, True))
         paint.drawText(QRectF(x, 101, step, 21), Qt.AlignCenter, str(h))
         paint.setPen(Qt.NoPen)
@@ -196,7 +179,7 @@ class ProblemBank(QWidget):
         super().__init__()
         self.lab = lab
         self.t = lab.t
-        self.setStyleSheet(STYLE)
+        self.setStyleSheet(theme.css(STYLE))
         self.file = lab.profile / "problems.json"
         self.guard = True
         self.job = None
@@ -218,6 +201,13 @@ class ProblemBank(QWidget):
 
         self.pins = ids("pins")
         self.attempts = ids("attempts")
+        self.custom = {}
+        if isinstance(data.get("custom"), dict):
+            for p in BANK:
+                key = str(p["id"])
+                cases = data["custom"].get(key)
+                if isinstance(cases, list):
+                    self.custom[key] = [case for case in cases if valid_case(p, case)]
         self.passed = {k: ids(k) for k in ("python", "java")}
         self.number = data.get("id") if type(data.get("id")) is int and data["id"] in BY_ID else 42
         self.lang = "java" if data.get("lang") == "java" else "python"
@@ -233,8 +223,8 @@ class ProblemBank(QWidget):
         main = layout(vertical=True, gap=14, pad=(19, 19, 19, 18))
         body.addLayout(main, 1)
         self.make_head(main)
-        split = layout(gap=14)
-        main.addLayout(split, 1)
+        self.split = split = Panels(lab, "problems")
+        main.addWidget(split, 1)
         self.description_panel(split)
         self.editor_panel(split)
         self.guard = False
@@ -370,8 +360,8 @@ class ProblemBank(QWidget):
         rule(left)
         self.desc = QStackedWidget()
         left.addWidget(self.desc, 1)
-        self.task = QTextBrowser()
-        self.hint = QTextBrowser()
+        self.task = theme.Browser()
+        self.hint = theme.Browser()
         for view in [self.task, self.hint]:
             view.setFont(font(15))
             view.setMinimumWidth(100)
@@ -419,6 +409,13 @@ class ProblemBank(QWidget):
             self.languages[lang] = b
             bar.addWidget(b)
         bar.addStretch()
+        self.visual_btn = btn(
+            sym="visual",
+            hint=t("Visualize Python on the selected case", "用所选用例可视化 Python 代码"),
+            c=PURPLE,
+        )
+        self.visual_btn.clicked.connect(self.visualize_case)
+        bar.addWidget(self.visual_btn)
         for sym, hint, fn in [
             ("reset", t("Reset starter code · Ctrl+Z to undo", "重置代码 · Ctrl+Z 撤销"), self.reset),
             (
@@ -445,22 +442,39 @@ class ProblemBank(QWidget):
         self.summary = label("", 14, INK, 600)
         self.summary.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         bar.addWidget(self.summary, 1)
+        self.custom_btn = btn(
+            t("Custom", "自定义"), kind="link", hint=t("Add or edit a case", "添加或修改用例")
+        )
+        self.custom_btn.clicked.connect(self.custom_dialog)
+        bar.addWidget(self.custom_btn)
         self.try_btn = btn(t(" Run examples", " 运行示例"), "run", "link", c=PURPLE)
         self.try_btn.clicked.connect(lambda: self.run(True))
         bar.addWidget(self.try_btn)
         rule(tests)
-        row = layout(gap=8, pad=(14, 9, 14, 4))
+        row = layout(gap=3, pad=(14, 9, 10, 4))
         tests.addLayout(row)
         self.cases = Combo()
-        self.cases.setMinimumWidth(145)
+        self.cases.setMinimumWidth(118)
         self.cases.currentIndexChanged.connect(self.show_case)
-        row.addWidget(self.cases)
-        row.addStretch()
+        row.addWidget(self.cases, 1)
         for step, sym in [(-1, "left"), (1, "right")]:
             b = btn(sym=sym, hint=t("Change test case", "切换测试用例"))
             b.clicked.connect(lambda _, d=step: self.change_case(d))
             row.addWidget(b)
-        self.feedback = QTextBrowser()
+        self.run_case_btn = btn(t("Run case", "运行此例"), kind="link")
+        self.run_case_btn.clicked.connect(lambda: self.run(selected=True))
+        row.addWidget(self.run_case_btn)
+        self.trace_btn = btn(
+            t("Trace case", "追踪此例"),
+            kind="link",
+            hint=t(
+                "Run your code and the other language's solution on this input",
+                "对比运行你的代码和另一种语言的题解",
+            ),
+        )
+        self.trace_btn.clicked.connect(self.trace_case)
+        row.addWidget(self.trace_btn)
+        self.feedback = theme.Browser()
         self.feedback.setMinimumHeight(45)
         self.feedback.setFont(font(14))
         self.feedback.document().setDocumentMargin(1)
@@ -590,7 +604,7 @@ class ProblemBank(QWidget):
     def update_star(self):
         on = self.number in self.pins
         self.star.setText("★" if on else "☆")
-        self.star.setStyleSheet("font-size:22px;color:" + ("#cc8300" if on else MUTED) + ";")
+        self.star.setStyleSheet(theme.css("font-size:22px;color:" + ("#cc8300" if on else MUTED) + ";"))
 
     def show_page(self, i):
         self.page = i
@@ -605,7 +619,7 @@ class ProblemBank(QWidget):
         self.update_star()
         _, fg, bg = LEVELS[p["level"]]
         self.badge.setText(self.level(p))
-        self.badge.setStyleSheet(f"background:{bg};color:{fg};border-radius:6px;padding:3px 9px;")
+        self.badge.setStyleSheet(theme.css(f"background:{bg};color:{fg};border-radius:6px;padding:3px 9px;"))
         self.category.setText(self.lab.text(TOPICS[p["topic"]]))
         style = """<style>p{line-height:140%;margin-top:0px;margin-bottom:12px;}
             h3{font-size:15px;color:#6148c7;margin-top:18px;margin-bottom:6px;}
@@ -660,9 +674,10 @@ class ProblemBank(QWidget):
             self.editors.widget(i).setPlainText(self.drafts.get(f"{self.number}.{k}", p["stub_" + k]))
             self.refs.widget(i).setPlainText(p[k])
         self.guard = False
-        self.switch(self.lang)
+        self.switch(self.lang, reset_case=True)
 
-    def switch(self, k):
+    def switch(self, k, reset_case=False):
+        selected = 0 if reset_case else self.cases.currentIndex()
         self.stop_job()
         self.lang = k
         idx = list(self.languages).index(k)
@@ -670,7 +685,7 @@ class ProblemBank(QWidget):
         self.refs.setCurrentIndex(idx)
         self.reference_name.setText(k.title())
         self.update_languages()
-        self.clear_results()
+        self.clear_results(selected)
         self.timer.start()
 
     def update_languages(self):
@@ -694,7 +709,7 @@ class ProblemBank(QWidget):
             self.drafts[self.key] = text
         self.timer.start()
         if self.result is not None:
-            self.clear_results()
+            self.clear_results(self.cases.currentIndex())
 
     def save(self):
         self.timer.stop()
@@ -702,6 +717,7 @@ class ProblemBank(QWidget):
             "id": self.number,
             "lang": self.lang,
             "drafts": self.drafts,
+            "custom": self.custom,
             "pins": sorted(self.pins),
             "attempts": sorted(self.attempts),
             **{k: sorted(s) for k, s in self.passed.items()},
@@ -727,32 +743,153 @@ class ProblemBank(QWidget):
     def set_summary(self, text, color=INK):
         self.summary.setText(text)
         self.summary.setToolTip(text)
-        self.summary.setStyleSheet("color:" + color + ";background:transparent;")
+        self.summary.setStyleSheet(theme.css("color:" + color + ";background:transparent;"))
 
-    def clear_results(self):
+    def all_cases(self):
+        return self.p["cases"] + self.custom.get(str(self.number), [])
+
+    def case_name(self, index):
+        base = len(self.p["cases"])
+        if index >= base:
+            return self.t("Custom", "自定义") + f" {index - base + 1}"
+        title = self.t("Example", "示例") if index < 2 else self.t("Case", "用例")
+        return f"{title} {index + 1}"
+
+    def custom_dialog(self):
+        t = self.t
+        key = str(self.number)
+        index = self.cases.currentIndex()
+        base = len(self.p["cases"])
+        cases = self.all_cases()
+        editing = base <= index < len(cases)
+        args, expected = cases[index] if 0 <= index < len(cases) else cases[0]
+        d, col = self.lab.dialog(
+            t("Custom case", "自定义用例"),
+            t(
+                "Enter arguments in order as a JSON array. Run case checks this input only. F5 grades built-in cases.",
+                "请按顺序填写 JSON 参数数组。「运行此例」只检查当前输入，F5 仅评测内置用例。",
+            ),
+        )
+        fields = []
+        signature = ", ".join(f"{name} ({JAVA_TYPES[k]})" for name, k in self.p["params"])
+        for name, value in [
+            (t("Arguments", "参数") + "  ·  " + signature, args),
+            (t("Expected result", "期望结果") + "  ·  " + JAVA_TYPES[self.p["ret"]], expected),
+        ]:
+            col.addWidget(label(name, 14, INK, 600))
+            field = QPlainTextEdit(literal(value))
+            field.setObjectName("input")
+            field.setFont(font(14, mono=True))
+            col.addWidget(field, 1)
+            fields.append(field)
+        error = label("", 13, RED)
+        error.setWordWrap(True)
+        col.addWidget(error)
+        buttons = layout(gap=8)
+        col.addLayout(buttons)
+
+        def commit(action):
+            custom = self.custom.setdefault(key, [])
+            if action == "delete":
+                del custom[index - base]
+                target = min(index, base + len(custom) - 1)
+            else:
+                try:
+                    case = [json.loads(field.toPlainText()) for field in fields]
+                except (ValueError, RecursionError):
+                    error.setText(
+                        t(
+                            "Use valid JSON in both fields. Quote strings with double quotes.",
+                            "请填写有效的 JSON，字符串使用双引号。",
+                        )
+                    )
+                    return
+                if not valid_case(self.p, case):
+                    error.setText(
+                        t(
+                            "Check the argument count, types and expected result against the labels above.",
+                            "请按上方提示检查参数数量、类型和期望结果。",
+                        )
+                    )
+                    return
+                if action == "edit":
+                    custom[index - base] = case
+                    target = index
+                else:
+                    custom.append(case)
+                    target = base + len(custom) - 1
+            self.save()
+            self.clear_results(target)
+            d.accept()
+
+        if editing:
+            delete = btn(t("Delete case", "删除用例"), kind="secondary")
+            delete.clicked.connect(lambda: commit("delete"))
+            buttons.addWidget(delete)
+        buttons.addStretch()
+        cancel = btn(t("Cancel", "取消"), kind="secondary")
+        cancel.clicked.connect(d.reject)
+        buttons.addWidget(cancel)
+        add = btn(
+            t("Save as new", "另存为新用例") if editing else t("Add case", "添加用例"),
+            kind="secondary" if editing else "primary",
+        )
+        add.clicked.connect(lambda: commit("add"))
+        buttons.addWidget(add)
+        if editing:
+            update = btn(t("Save changes", "保存修改"), kind="primary")
+            update.clicked.connect(lambda: commit("edit"))
+            buttons.addWidget(update)
+        d.exec_()
+        d.deleteLater()
+
+    def visualize_case(self):
+        index = self.cases.currentIndex()
+        cases = self.all_cases()
+        if self.job or self.lang != "python" or not 0 <= index < len(cases):
+            return
+        code = self.edit.toPlainText() + f"\nprint(Solution().{self.p['method']}(*data))\n"
+        self.lab.visual.import_program(code, "", literal(cases[index][0]))
+
+    def trace_case(self):
+        index = self.cases.currentIndex()
+        cases = self.all_cases()
+        if self.job or not 0 <= index < len(cases):
+            return
+        args, expected = cases[index]
+        programs = trace_pair(self.p, args, self.lang, self.edit.toPlainText())
+        self.lab.trace_problem(
+            dict(
+                self.p, submission=self.lang, case_index=index, programs=programs, expected=literal(expected)
+            )
+        )
+
+    def clear_results(self, selected=0):
         self.result = None
         self.edit.point(0)
         n = len(self.p["cases"])
         self.set_summary(self.t(f"Local tests   ·   {n} cases", f"本地测试   ·   {n} 个用例"))
-        self.populate_cases()
+        self.populate_cases(selected)
 
-    def populate_cases(self):
+    def populate_cases(self, selected=0):
         t = self.t
         self.cases.blockSignals(True)
         self.cases.clear()
         rows = self.result["checks"] if self.result else []
-        n = len(rows) or 2
-        for i in range(n):
-            title = t("Example", "示例") if i < 2 else t("Case", "用例")
-            name = f"{title} {i + 1}"
-            if rows:
-                name += "   " + (t("Pass", "通过") if rows[i]["ok"] else t("Fail", "失败"))
+        start = self.result.get("start", 0) if self.result else 0
+        for i in range(len(self.all_cases())):
+            name = self.case_name(i)
+            checked = 0 <= i - start < len(rows)
+            if checked:
+                ok = rows[i - start]["ok"]
+                name += "   " + (t("Pass", "通过") if ok else t("Fail", "失败"))
             self.cases.addItem(name)
-            if rows:
-                self.cases.setItemData(i, QColor(GREEN if rows[i]["ok"] else RED), Qt.ForegroundRole)
+            if checked:
+                self.cases.setItemData(i, theme.ink(GREEN if ok else RED), Qt.ForegroundRole)
         if self.result and self.result["output"]:
             self.cases.addItem(t("Console", "控制台"))
-        first = next((i for i, r in enumerate(rows) if not r["ok"]), 0)
+        first = next((start + i for i, r in enumerate(rows) if not r["ok"]), selected)
+        first = max(0, min(first, self.cases.count() - 1))
         self.cases.setCurrentIndex(first)
         self.cases.blockSignals(False)
         self.show_case(first)
@@ -763,36 +900,46 @@ class ProblemBank(QWidget):
     def show_case(self, i):
         t = self.t
         res = self.result
+        cases = self.all_cases()
+        for button in (self.trace_btn, self.run_case_btn):
+            button.setEnabled(not self.job and 0 <= i < len(cases))
+        self.visual_btn.setVisible(self.lang == "python")
+        self.visual_btn.setEnabled(self.trace_btn.isEnabled())
+        self.custom_btn.setEnabled(not self.job)
         if i < 0:
             return
+        self.edit.point(0)
         if res and res["error"]:
             self.feedback.setPlainText(res["error"])
             self.edit.point(res["line"], True)
             return
-        if res and i == len(res["checks"]):
-            self.feedback.setPlainText(res["output"])
+        if i >= len(cases):
+            self.feedback.setPlainText(res["output"] if res else "")
             return
-        args, expected = self.p["cases"][i]
+        args, expected = cases[i]
 
         def row(title, value, color=INK):
             return f'<tr><td valign="top" style="color:{MUTED}">{title} &nbsp;</td><td style="color:{color};font-family:Consolas">{escape(value).replace(chr(10), "<br>")}</td></tr>'
 
         html = row(t("Input", "输入"), args_text(self.p, args))
         html += row(t("Expected", "预期结果"), literal(expected))
-        if res:
-            check = res["checks"][i]
+        if res and 0 <= i - res.get("start", 0) < len(res["checks"]):
+            check = res["checks"][i - res.get("start", 0)]
             self.edit.point(check["line"], True)
             html += row(t("Returned", "实际结果"), check["actual"], GREEN if check["ok"] else RED)
         self.feedback.setHtml('<table cellspacing="0" cellpadding="3">' + html + "</table>")
 
-    def run(self, examples=False):
+    def run(self, examples=False, selected=False):
         if self.job:
             self.stop_job()
             return
         from lab.execution import failure
 
         p = self.p
-        cases = p["cases"][:2] if examples else p["cases"]
+        start = self.cases.currentIndex() if selected else 0
+        if selected and not 0 <= start < len(self.all_cases()):
+            return
+        cases = [self.all_cases()[start]] if selected else p["cases"][:2] if examples else p["cases"]
         req = {
             "problem": {key: p[key] for key in ("id", "method", "params")},
             "lang": self.lang,
@@ -806,9 +953,9 @@ class ProblemBank(QWidget):
         except OSError as err:
             self.result = failure(str(err))
             self.set_summary(self.t("Could not start", "启动失败"), RED)
-            self.populate_cases()
+            self.populate_cases(start)
             return
-        self.clear_results()
+        self.clear_results(start)
         self.set_summary(self.t("Running…", "运行中…"), PURPLE)
         self.try_btn.setEnabled(False)
         self.attempts.add(self.number)
@@ -819,7 +966,8 @@ class ProblemBank(QWidget):
         proc.setStandardOutputFile(QProcess.nullDevice())
         proc.setStandardErrorFile(QProcess.nullDevice())
         timer = QTimer(proc, interval=14000 if self.lang == "java" else 4500, singleShot=True)
-        self.job = (proc, tmp, timer, examples)
+        self.job = (proc, tmp, timer, not (selected or examples), start)
+        self.show_case(start)
         timer.timeout.connect(lambda: self.finish(proc, "timeout"))
         proc.finished.connect(lambda status, _: self.finish(proc, "" if not status else "error"))
         proc.errorOccurred.connect(
@@ -841,7 +989,7 @@ class ProblemBank(QWidget):
 
         if not self.job or proc is not self.job[0]:
             return
-        _, tmp, timer, examples = self.job
+        _, tmp, timer, graded, start = self.job
         self.job = None
         timer.stop()
         if proc.state() != QProcess.NotRunning:
@@ -873,9 +1021,10 @@ class ProblemBank(QWidget):
                 pass
             self.try_btn.setEnabled(True)
             self.lab.set_run()
+        self.result["start"] = start
         self.display_result()
         if (
-            not examples
+            graded
             and len(self.result["checks"]) == len(self.p["cases"])
             and all(r["ok"] for r in self.result["checks"])
         ):
@@ -894,7 +1043,9 @@ class ProblemBank(QWidget):
         else:
             ok = passed == len(rows)
             label = t("Examples", "示例") if examples else t("Local tests", "本地测试")
+            if len(rows) == 1:
+                label = self.case_name(self.result["start"])
             self.set_summary(
                 f"{label}   ·   {passed} / {len(rows)} " + t("passed", "通过"), GREEN if ok else RED
             )
-        self.populate_cases()
+        self.populate_cases(self.result.get("start", 0))

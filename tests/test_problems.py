@@ -12,16 +12,35 @@ from unittest.mock import patch
 
 from PyQt5.QtCore import Qt
 from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QApplication
+from PyQt5.QtWidgets import QApplication, QDialog, QPlainTextEdit, QPushButton
 
 from lab.window import Lab, create_app
 from lab.problems import BANK, BY_ID, TOPICS, reference_pair
 from lab.sources import LEETCODE
 from lab.checker import equivalent, judge
 from lab.execution import python_run
+from lab.cases import valid_case
 
 
 class Catalog(unittest.TestCase):
+    def test_case_types(self):
+        for problem in BANK:
+            for case in problem["cases"]:
+                self.assertTrue(valid_case(problem, case), problem["id"])
+        two_sum = BY_ID[1]
+        for invalid in (
+            None,
+            [],
+            [[], []],
+            [[[1, True], 2], [0, 1]],
+            [[[1, 1], 2**31], []],
+            [[[1, 1], 2], "0"],
+            [[[1], 1], [False]],
+        ):
+            self.assertFalse(valid_case(two_sum, invalid))
+        self.assertFalse(valid_case(BY_ID[79], [[[["two"]], "t"], True]))
+        self.assertFalse(valid_case(BY_ID[4], [[[1], [2]], float("nan")]))
+
     def test_coverage(self):
         self.assertEqual(set(BY_ID), set(LEETCODE))
         self.assertEqual(len(BANK), len(BY_ID))
@@ -106,9 +125,10 @@ class Problems(unittest.TestCase):
         self.app.processEvents()
         self.b = self.w.bank
 
-    def wait(self):
+    def wait(self, window=None):
+        window = window or self.w
         start = time.monotonic()
-        while self.w.bank.job or self.w.jobs:
+        while window.bank.job or window.jobs:
             self.assertLess(time.monotonic() - start, 18)
             QTest.qWait(20)
         self.app.processEvents()
@@ -242,6 +262,110 @@ class Problems(unittest.TestCase):
         self.assertFalse(b.job)
         self.assertFalse(b.result)
         self.assertTrue(b.try_btn.isEnabled())
+
+    def test_trace_failed_submission(self):
+        w, b = self.w, self.b
+        b.search.setText("#1")
+        b.open_match()
+        draft = b.p["python"].replace("if target - x in seen:", "if seen.get(target - x):")
+        b.edit.setPlainText(draft)
+        b.try_btn.click()
+        self.wait()
+        self.assertEqual(b.cases.currentIndex(), 1)
+        b.trace_btn.click()
+        self.wait()
+        self.assertEqual(w.results["python"]["output"].strip(), "[]")
+        self.assertEqual(w.results["java"]["output"].strip(), "[0, 1]")
+        self.assertEqual(w.track.value(), 0)
+        self.assertIn("Example 2", w.kicker.text())
+        self.assertIn("seen.get", w.edits["python"].toPlainText())
+        w.replace("python", "print('temporary')")
+        w.translate()
+        self.assertEqual(w.edits["python"].toPlainText(), "print('temporary')")
+        w.challenge.click()
+        self.assertTrue(w.in_bank)
+        self.assertEqual(w.bank.edit.toPlainText(), draft)
+        self.assertEqual(w.bank.cases.currentIndex(), 1)
+        self.assertNotIn("trace.1", w.drafts)
+        self.assertNotIn(None, w.drafts)
+
+    def test_java_trace_preserves_lines(self):
+        w, b = self.w, self.b
+        b.switch("java")
+        code = "public class Solution {\n    int trap(int[] h) {\n        return h[0] + 1;\n    }\n}"
+        b.edit.setPlainText(code)
+        b.cases.setCurrentIndex(1)
+        b.trace_btn.click()
+        self.wait()
+        result = w.results["java"]
+        self.assertFalse(result["error"], result)
+        self.assertEqual(result["output"].strip(), "3")
+        self.assertIn((3, "trap"), [(line, method) for line, method, _ in result["steps"]])
+        self.assertEqual(w.results["python"]["output"].strip(), "2")
+        w.open_bank()
+        self.assertEqual(b.edit.toPlainText(), code)
+
+    def test_custom_case_lifecycle(self):
+        w, b = self.w, self.b
+
+        def configure(dialog):
+            fields = dialog.findChildren(QPlainTextEdit)
+            buttons = {button.text(): button for button in dialog.findChildren(QPushButton)}
+            fields[0].setPlainText("[[2, false, 2]]")
+            fields[1].setPlainText("2")
+            buttons["Add case"].click()
+            self.assertFalse(b.custom.get("42"))
+            fields[0].setPlainText("[[2, 0, 2]]")
+            buttons["Add case"].click()
+            return dialog.result()
+
+        with patch.object(QDialog, "exec_", configure):
+            b.custom_btn.click()
+        self.assertEqual(b.cases.currentText(), "Custom 1")
+        b.edit.setPlainText(b.p["python"])
+        b.run_case_btn.click()
+        self.wait()
+        self.assertFalse(b.solved)
+        self.assertIn("Pass", b.cases.currentText())
+        self.assertEqual(len(b.result["checks"]), 1)
+        b.switch("java")
+        b.edit.setPlainText(b.p["java"])
+        self.assertEqual(b.cases.currentText(), "Custom 1")
+        b.run_case_btn.click()
+        self.wait()
+        self.assertIn("Pass", b.cases.currentText())
+        self.assertFalse(b.solved)
+
+        def edit(dialog):
+            dialog.findChildren(QPlainTextEdit)[1].setPlainText("999")
+            next(b for b in dialog.findChildren(QPushButton) if b.text() == "Save changes").click()
+            return dialog.result()
+
+        with patch.object(QDialog, "exec_", edit):
+            b.custom_btn.click()
+        b.switch("python")
+        w.run()
+        self.wait()
+        self.assertEqual(b.solved, {42})
+        self.assertEqual(len(b.result["checks"]), len(b.p["cases"]))
+        w.close()
+        clone = Lab(w.profile)
+        self.addCleanup(clone.close)
+        clone.open_bank()
+        b = clone.bank
+        self.assertEqual(b.custom["42"], [[[[2, 0, 2]], 999]])
+        b.cases.setCurrentIndex(len(b.p["cases"]))
+        b.run_case_btn.click()
+        self.wait(clone)
+        self.assertIn("Fail", b.cases.currentText())
+
+        def remove(dialog):
+            next(b for b in dialog.findChildren(QPushButton) if b.text() == "Delete case").click()
+            return dialog.result()
+
+        with patch.object(QDialog, "exec_", remove):
+            b.custom_btn.click()
+        self.assertEqual(b.all_cases(), b.p["cases"])
 
     def test_trace_preserves_playground(self):
         w, b = self.w, self.b

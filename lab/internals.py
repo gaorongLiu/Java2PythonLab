@@ -9,7 +9,7 @@ from html import escape
 from pathlib import Path
 
 from PyQt5.QtCore import Qt, QProcess, QTimer, QUrl
-from PyQt5.QtGui import QDesktopServices, QIcon, QBrush, QColor
+from PyQt5.QtGui import QDesktopServices, QIcon, QBrush
 from PyQt5.QtWidgets import (
     QWidget,
     QFileDialog,
@@ -19,13 +19,28 @@ from PyQt5.QtWidgets import (
     QSizePolicy,
     QStackedWidget,
     QSlider,
-    QTextBrowser,
     QProgressBar,
     QTreeWidget,
     QTreeWidgetItem,
     QHeaderView,
 )
-from lab.paint import font, btn, graphic, layout, box, rule, label, mark, INK, MUTED, PURPLE, GREEN, RED
+from lab import theme
+from lab.paint import (
+    Panels,
+    font,
+    btn,
+    graphic,
+    layout,
+    box,
+    rule,
+    label,
+    mark,
+    INK,
+    MUTED,
+    PURPLE,
+    GREEN,
+    RED,
+)
 from lab.editor import Editor
 from lab.diagrams import Diagram
 from lab.memory_view import MemoryPanel
@@ -64,7 +79,7 @@ class Internals(QWidget):
         self.lab = lab
         self.t = lab.t
         self.tr_pair = lab.text
-        self.setStyleSheet(STYLE)
+        self.setStyleSheet(theme.css(STYLE))
         self.file = lab.profile / "internals.json"
         self.index = 0
         self.stage = 0
@@ -109,9 +124,9 @@ class Internals(QWidget):
         outer.addLayout(main, 1)
         self.heading(main)
         self.memory_header(main)
-        columns = layout(gap=14)
+        columns = Panels(lab, "internals")
         self.columns = columns
-        main.addLayout(columns, 1)
+        main.addWidget(columns, 1)
         self.left = QStackedWidget()
         columns.addWidget(self.left, 11)
         example = QWidget()
@@ -151,7 +166,7 @@ class Internals(QWidget):
         panel.addWidget(self.scroll, 1)
         inside = QWidget()
         inside.setObjectName("topicList")
-        inside.setStyleSheet("QWidget#topicList{background:white}")
+        inside.setStyleSheet(theme.css("QWidget#topicList{background:white}"))
         self.scroll.setWidget(inside)
         col = layout(inside, True, 3)
         self.topics = []
@@ -249,7 +264,7 @@ class Internals(QWidget):
             self.steps.append(b)
         self.diagram = Diagram(self.lab)
         left.addWidget(self.diagram, 9)
-        self.notes = QTextBrowser()
+        self.notes = theme.Browser()
         self.notes.setFont(font(15))
         self.notes.document().setDocumentMargin(17)
         left.addWidget(self.notes, 14)
@@ -337,7 +352,7 @@ class Internals(QWidget):
         self.readout.setObjectName("readout")
         self.readout.document().setDocumentMargin(10)
         self.details.addWidget(self.readout)
-        self.trace = QTextBrowser()
+        self.trace = theme.Browser()
         self.trace.setFont(font(14))
         self.trace.document().setDocumentMargin(13)
         self.details.addWidget(self.trace)
@@ -378,7 +393,7 @@ class Internals(QWidget):
         self.subtitle.setFont(font(13 if small else 14))
         self.subtitle.setWordWrap(True)
         for b in self.steps:
-            b.setStyleSheet("font-size:12px" if small else "")
+            b.setStyleSheet(theme.css("font-size:12px" if small else ""))
         self.edit.size_font(13 if small or short else 15)
         self.readout.setFont(font(13 if small else 14, 400, True))
         self.notes.setFont(font(14 if short else 15))
@@ -601,14 +616,14 @@ class Internals(QWidget):
                 item.setForeground(
                     0,
                     QBrush(
-                        QColor(
+                        theme.ink(
                             PURPLE
                             if kind in ("Assign", "FunctionDef", "ClassDef", "BinOp", "Return", "Call")
                             else INK
                         )
                     ),
                 )
-                item.setForeground(1, QBrush(QColor(GREEN)))
+                item.setForeground(1, QBrush(theme.ink(GREEN)))
                 item.setData(0, Qt.UserRole, line)
                 item.setToolTip(0, f"L{line}  {text}" if line else text)
                 nodes.append(item)
@@ -854,7 +869,7 @@ class Internals(QWidget):
         def answer(i):
             ok = i == c.answer
             color = GREEN if ok else RED
-            buttons[i].setStyleSheet("color:" + color + ";border:1px solid " + color)
+            buttons[i].setStyleSheet(theme.css("color:" + color + ";border:1px solid " + color))
             feedback.setText(
                 (t("Correct. ", "答对了。") if ok else t("Try again. ", "再想一想。")) + self.tr_pair(c.why)
             )
@@ -915,7 +930,9 @@ class Internals(QWidget):
         for k, (name, _) in options.items():
             b = btn(name, kind="secondary")
             b.setCheckable(True)
-            b.setStyleSheet("QPushButton:checked{background:#eeeaff;color:#5638c7;border:1px solid #a396e8;}")
+            b.setStyleSheet(
+                theme.css("QPushButton:checked{background:#eeeaff;color:#5638c7;border:1px solid #a396e8;}")
+            )
             b.clicked.connect(lambda _, key=k: select(key))
             tabs.addWidget(b)
             buttons[k] = b
@@ -930,7 +947,7 @@ class Internals(QWidget):
             head.addWidget(mark(lang, 18))
             name = label("", 14, INK, 600)
             head.addWidget(name)
-            view = QTextBrowser()
+            view = theme.Browser()
             view.setFont(font(14, 400, True))
             card.addWidget(view, 1)
             panels.append((name, view))

@@ -4,6 +4,7 @@ import math
 from PyQt5.QtCore import Qt, QPointF, QRectF
 from PyQt5.QtGui import QPainter, QPen, QColor, QPainterPath
 from PyQt5.QtWidgets import QWidget, QSizePolicy
+from lab import theme
 from lab.paint import font, INK, PURPLE, MUTED, GREEN
 
 BLUE = "#206fb4"
@@ -30,8 +31,8 @@ class Diagram(QWidget):
         p = QPainter(self)
         self.p = p
         p.setRenderHint(QPainter.Antialiasing)
-        p.fillRect(self.rect(), QColor("#f7f9ff"))
-        p.setPen(QPen(QColor("#e3e8f5"), 1.5, Qt.SolidLine, Qt.RoundCap))
+        p.fillRect(self.rect(), theme.surface("#f7f9ff"))
+        p.setPen(QPen(theme.surface("#e3e8f5"), 1.5, Qt.SolidLine, Qt.RoundCap))
         for x in range(10, self.width(), 19):
             for y in range(9, self.height(), 19):
                 p.drawPoint(x, y)
@@ -43,7 +44,7 @@ class Diagram(QWidget):
 
     def text(self, x, y, value, color=INK, size=15, mono=False, bold=True):
         self.p.setFont(font(size, 600 if bold else 400, mono))
-        self.p.setPen(QColor(color))
+        self.p.setPen(theme.ink(color))
         self.p.drawText(QRectF(x - 190, y - 14, 380, 28), Qt.AlignCenter, str(value))
 
     def node(self, x, y, w, title, sub="", on=False, color=PURPLE, h=None, mono=True):
@@ -51,9 +52,9 @@ class Diagram(QWidget):
         p = self.p
         rect = QRectF(x - w / 2, y - h / 2, w, h)
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor("#e5e8f4"))
+        p.setBrush(theme.surface("#e5e8f4"))
         p.drawRoundedRect(rect.translated(0, 3), 9, 9)
-        p.setBrush(QColor(color if on else "#ffffff"))
+        p.setBrush(theme.surface(color if on else "#ffffff"))
         p.setPen(QPen(QColor(color if on else "#ccd6e9"), 1.3))
         p.drawRoundedRect(rect, 9, 9)
         self.text(x, y - (10 if sub else 0), title, "white" if on else color, 16, mono)
@@ -65,11 +66,11 @@ class Diagram(QWidget):
         path = QPainterPath(QPointF(x, y))
         mx, my = (u + x) / 2, (y + v) / 2 + bend
         path.quadTo(mx, my, u, v)
-        p.setPen(QPen(QColor(color), 2, Qt.DashLine if dash else Qt.SolidLine, Qt.RoundCap))
+        p.setPen(QPen(theme.ink(color), 2, Qt.DashLine if dash else Qt.SolidLine, Qt.RoundCap))
         p.setBrush(Qt.NoBrush)
         p.drawPath(path)
         a = math.atan2(v - my, u - mx)
-        p.setPen(QPen(QColor(color), 2, Qt.SolidLine, Qt.RoundCap))
+        p.setPen(QPen(theme.ink(color), 2, Qt.SolidLine, Qt.RoundCap))
         for d in (-0.53, 0.53):
             p.drawLine(QPointF(u, v), QPointF(u - 7 * math.cos(a + d), v - 7 * math.sin(a + d)))
 

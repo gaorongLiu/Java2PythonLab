@@ -3,6 +3,7 @@
 from PyQt5.QtCore import Qt, QRectF, QPointF, pyqtSignal
 from PyQt5.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF, QIcon
 from PyQt5.QtWidgets import QWidget, QScrollArea, QSizePolicy, QSlider, QComboBox, QFrame
+from lab import theme
 from lab.paint import font, btn, layout, rule, label, mark, graphic, INK, MUTED, PURPLE
 from lab.heaptrace import line_stops
 
@@ -150,12 +151,12 @@ class ObjectGraph(QWidget):
     def paintEvent(self, event):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        p.fillRect(self.rect(), QColor(PALE))
+        p.fillRect(self.rect(), theme.surface(PALE))
         t = self.t
         w = self.width()
 
         def text(x, y, width, msg, ink=INK, size=14, bold=False, mono=False, align=Qt.AlignLeft):
-            p.setPen(QColor(ink))
+            p.setPen(theme.ink(ink))
             p.setFont(font(size, 600 if bold else 400, mono))
             s = p.fontMetrics().elidedText(str(msg), Qt.ElideRight, max(1, int(width)))
             p.drawText(QRectF(x, y - 12, width, 24), align | Qt.AlignVCenter, s)
@@ -164,7 +165,7 @@ class ObjectGraph(QWidget):
             p.setPen(
                 QPen(QColor(border), 1.35, Qt.DashLine if dashed else Qt.SolidLine) if border else Qt.NoPen
             )
-            p.setBrush(QColor(bg))
+            p.setBrush(theme.surface(bg))
             p.drawRoundedRect(r, radius, radius)
 
         if not self.state:
@@ -194,7 +195,7 @@ class ObjectGraph(QWidget):
             return
         for x in range(12, w, 19):
             for y in range(event.rect().top() // 19 * 19, event.rect().bottom() + 1, 19):
-                p.setPen(QColor("#dce3f1"))
+                p.setPen(theme.surface("#dce3f1"))
                 p.drawPoint(x, y)
         text(
             16,
@@ -411,7 +412,7 @@ class HeapHistory(QWidget):
         step = (self.width() - 144) / max(1, len(values) - 1)
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        p.setPen(QColor(MUTED))
+        p.setPen(theme.ink(MUTED))
         p.setFont(font(12, 600))
         p.drawText(15, 21, b.t("Shown heap", "图中堆对象"))
         current = b.slider.value()
@@ -430,7 +431,7 @@ class HeapHistory(QWidget):
         area.connectPath(path)
         area.lineTo(self.width() - 20, 45)
         area.closeSubpath()
-        p.fillPath(area, QColor("#e4f6f1"))
+        p.fillPath(area, theme.surface("#e4f6f1"))
         p.setPen(QPen(QColor("#b3cbd1"), 1))
         p.drawLine(124, 45, self.width() - 20, 45)
         p.setPen(QPen(QColor(TEAL), 2))
@@ -545,7 +546,9 @@ class MemoryPanel(QFrame):
         self.speed.currentIndexChanged.connect(lambda i: host.player.setInterval([1440, 720, 360, 180][i]))
         for menu in [self.grain, self.speed]:
             menu.setStyleSheet(
-                "QComboBox{background:#f5f7fc;border:1px solid #dce2f0;padding:4px;border-radius:5px;font-size:13px;}"
+                theme.css(
+                    "QComboBox{background:#f5f7fc;border:1px solid #dce2f0;padding:4px;border-radius:5px;font-size:13px;}"
+                )
             )
             nav.addWidget(menu)
 
@@ -644,13 +647,13 @@ class MemoryPanel(QFrame):
             )
             if failed:
                 msg += t(f"  ·  {failed} uncollectable", f"  ·  {failed} 个无法回收")
-            self.gc_text.setStyleSheet("color:" + (GOLD if latest == index else MUTED))
+            self.gc_text.setStyleSheet(theme.css("color:" + (GOLD if latest == index else MUTED)))
         else:
             msg = t(
                 "GC tracked  ·  Dashed arrow = weak  ·  Amber = no visible root",
                 "GC 表示受跟踪  ·  虚线箭头表示弱引用  ·  橙色表示无可见根",
             )
-            self.gc_text.setStyleSheet("color:" + MUTED)
+            self.gc_text.setStyleSheet(theme.css("color:" + MUTED))
         self.gc_text.setText(msg)
         self.gc_text.setToolTip(msg)
 

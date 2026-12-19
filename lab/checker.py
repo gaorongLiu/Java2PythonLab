@@ -99,7 +99,11 @@ def java_value(v, code):
     if code == "C":
         return "new char[][]{" + ",".join(json.dumps("".join(row)) + ".toCharArray()" for row in v) + "}"
     if code == "L":
-        return "new ArrayList<String>(Arrays.asList(" + ",".join(json.dumps(s) for s in v) + "))"
+        return (
+            "new java.util.ArrayList<String>(java.util.Arrays.asList("
+            + ",".join(json.dumps(s) for s in v)
+            + "))"
+        )
     item = {"A": "I", "M": "A", "T": "S"}[code]
     return "new " + JAVA_TYPES[code] + "{" + ",".join(java_value(x, item) for x in v) + "}"
 

@@ -6,6 +6,7 @@ import unittest
 from lab.execution import python_run, java_run, LIMIT
 from lab.lessons import LESSONS
 from lab.alignment import align, first_difference
+from lab.replay import TracePaths
 from lab.quiz import QUIZ
 from prepare import verify
 
@@ -75,4 +76,23 @@ class Tests(unittest.TestCase):
     def test_bounded_trace(self):
         r = python_run("for i in range(2500):\n    x=i+1\nprint(x)")
         self.assertEqual(len(r["steps"]), LIMIT)
+        self.assertTrue(r["trace_clipped"])
         self.assertEqual(r["output"], "2500\n")
+        self.assertFalse(python_run("x=1\n" * LIMIT)["trace_clipped"])
+
+    def test_long_trace_navigation(self):
+        paths = TracePaths()
+        code = ["x = 1;", "x = 1"]
+        for n, m in [(LIMIT, LIMIT), (43, LIMIT), (LIMIT, 67), (7, 0), (0, 2), (0, 0)]:
+            left, right = [[(1, "solve", [])] * size for size in (n, m)]
+            one = paths.sequence(1, code, left, right)
+            self.assertIsNone(paths.linked)
+            self.assertEqual(one, [(i, -1) for i in range(n)])
+            linked = paths.sequence(0, code, left, right)
+            for side, count in enumerate((n, m)):
+                indices = [pair[side] for pair in linked if pair[side] >= 0]
+                self.assertEqual(indices, sorted(indices))
+                self.assertEqual(set(indices), set(range(count)))
+            self.assertEqual(paths.sequence(2, code, left, right), [(-1, i) for i in range(m)])
+            if n and m:
+                self.assertIs(paths.sequence(0, code, left, right), linked)
