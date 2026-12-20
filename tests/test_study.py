@@ -15,6 +15,14 @@ from lab.window import PREVIEWS
 
 
 class StudyContent(unittest.TestCase):
+    def test_helper_practice_keeps_the_caller(self):
+        for index, name in ((21, "pick"), (23, "checkout"), (25, "quote")):
+            lesson = LESSONS[index]
+            self.assertEqual(lesson.practice_target, name)
+            self.assertIn(f"def {name}(", lesson.practice)
+            self.assertEqual(lesson.practice.split("def solve(")[1], lesson.python.split("def solve(")[1])
+            self.assertEqual(lesson.practice.count("# TODO"), 1)
+
     def test_lesson_links(self):
         self.assertEqual(len(QUIZ) - LESSON_OFFSET, len(LESSONS))
         self.assertEqual(LESSON_OFFSET, 6)
@@ -44,6 +52,7 @@ class StudyContent(unittest.TestCase):
                 self.assertEqual(len(report["checks"]), len(lesson.cases))
                 self.assertTrue(all(c[3] for c in report["checks"]), report)
                 starter = python_run(lesson.practice, "", lesson.cases)
+                self.assertFalse(starter["error"], starter["error"])
                 self.assertTrue(any(not c[3] for c in starter["checks"]))
 
     def test_check_does_not_change_cases(self):

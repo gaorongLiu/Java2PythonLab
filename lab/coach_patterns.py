@@ -3,6 +3,9 @@
 from dataclasses import dataclass
 from textwrap import indent
 
+from lab.lessons import LESSONS, ADVANCED_START
+from lab.ports import PORTS
+
 
 @dataclass(frozen=True)
 class Pattern:
@@ -11,9 +14,24 @@ class Pattern:
     java_body: str
     python: str
     expected: str
+    lesson_index: int | None = None
+
+    @property
+    def port(self):
+        return PORTS[self.title[0]]
+
+    @property
+    def direct(self):
+        code = self.port.source
+        if self.lesson_index is None:
+            return code
+        args = LESSONS[self.lesson_index].cases[0][0]
+        return code.rstrip() + "\n\nprint(solve(" + ", ".join(map(repr, args)) + "))\n"
 
     @property
     def java(self):
+        if self.lesson_index is not None:
+            return LESSONS[self.lesson_index].java
         return (
             "import java.util.*;\n\npublic class Main {\n"
             "    public static void main(String[] args) throws Exception {\n"
@@ -274,3 +292,8 @@ except ValueError as err:
         "input",
     ),
 ]
+
+# Keep the original pattern indices stable for saved drafts.
+PATTERN_START = len(PATTERNS)
+for index, lesson in enumerate(LESSONS[ADVANCED_START:], ADVANCED_START):
+    PATTERNS.append(Pattern(lesson.title, lesson.insight, "", lesson.python, str(lesson.cases[0][1]), index))

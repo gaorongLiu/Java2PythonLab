@@ -1,21 +1,40 @@
-# Java2Python Lab 3.6
+# Java2Python Lab 3.7
 
 A local desktop workbook for Java developers learning Python. Open the **Start Java2Python Lab** shortcut or extract the portable ZIP and start **Java2Python Lab.exe** with its **_internal** folder beside it. The Windows build includes Python 3.10. Live Java runs need a full **JDK 17 or newer** with both `java` and `javac` on PATH. Lessons have recorded examples for immediate exploration.
 
+## From a direct port to idiomatic Python
+
+Open **Learn → Functions & streams → Closure state** (lesson 19). At the second walkthrough stop, the first call has returned, yet `balance` is still 13. Where does that state live in each language?
+
+![A closure and a class keeping the same running balance in Coach](compare-styles.png)
+
+1. Choose **Compare styles** to open both Python drafts in Coach. Press **F5** to check the sample. Both start at 10 and report `[13, 8, 9]`.
+2. In the direct port, replace `account.add(n)` with `Account(start).add(n)`. Predict the result before running again. Creating a new account for each change produces `[13, 5, 11]` because the deposits and withdrawals no longer share state.
+3. Switch to **Direct port vs Java** or **Idiom vs Java** to compare with the Java class. The two Python drafts save separately. The curved arrow above the right editor restores the direct port in the two-Python view. Press **Ctrl+Z** to undo a reset.
+4. Select **Open lesson → Try practice → Stretch**. Build two independent counters and alternate updates between them. Each counter needs its own captured state.
+
+| Lessons | Chapter | Questions to explore |
+|---|---|---|
+| 17–20 | Functions & streams | When does a pipeline read the next item? What survives a yield? When does a decorator run? |
+| 21–24 | Python data models | Who closes the resource after an exception? What do annotations guarantee? What makes a useful key or protocol? |
+| 25–28 | Design & testing | When does function order matter? How can a provider be replaced? How do tasks return results and mocks record calls? |
+
+All 32 **Coach → Java → Python** topics have a Java reference, a direct Python port and a Python idiom. **Idiom vs direct port** runs both editable Python versions without a JDK. Only run trusted code. Matching examples check the displayed outputs. Practice evaluates case results and does not require a particular implementation.
+
 ## Work through a lesson
 
-Open **Learn** or start with `--learn`. Each of the 16 lessons now links an explanation, a prediction and two practice problems. Try **Recursion** to see how the same line can run with different local values.
+Open **Learn** or start with `--learn`. Each of the 28 lessons links an explanation, a prediction and two practice problems. Try **Recursion** to see how the same line can run with different local values.
 
 ![The recursion walkthrough showing the caller resuming with n equal to 5 and smaller equal to 24](walkthrough.png)
 
 1. Select **Walkthrough** on the original example. **Next stop** moves the paired trace from the call to the base case and then back to the waiting caller. At the third stop, `smaller` is 24 and the highlighted multiplication has yet to execute. Step freely with **F9/F10** and choose **Return to stop** to rejoin the guide.
-2. Select **Predict output** at the final stop. Both snippets add 3, 2 and 1 as their calls return. Predict how a different base case affects each answer. You can revisit all 22 questions through **Predict outputs**.
+2. Select **Predict output** at the final stop. Both snippets add 3, 2 and 1 as their calls return. Predict how a different base case affects each answer. You can revisit all 34 questions through **Predict outputs**.
 3. Choose **Try practice**. **Core** asks for factorial. Switch to **Stretch** to apply the same reasoning to Euclid’s algorithm. Identify which argument shrinks and when the recursion must stop.
 4. Press **F5**. **Review case** opens the first failing input. Switch cases to compare what each one checks, then choose **Show approach** and **Study solution** when you need more help. Reading a solution leaves your code and score intact.
 
 ![A failed longest-run exercise showing three failing cases, two passes, a targeted explanation and the worked Python solution](stretch.png)
 
-The 16 Core exercises have 69 cases and the 16 Stretch exercises add 80. Each level saves separate drafts and progress. The sidebar shows completion for the active level. In the copying and unique-value exercises the checker also verifies that inputs are unchanged when the function returns.
+The 28 Core exercises have 129 cases and the 28 Stretch exercises add 140. Each level saves separate drafts and progress. The sidebar shows completion for the active level. In the copying and unique-value exercises the checker also verifies that inputs are unchanged when the function returns.
 
 ## Benchmark your own Python
 
@@ -40,7 +59,7 @@ Open **Coach** or launch with `--coach`. Try **Loop demo** to see how a Java-sty
 
 The offline reviewer checks up to 60,000 characters without executing the draft. Its 40 rules flag issues such as shared defaults, repeated indexing and missing dictionary keys. Some findings offer edits. Check the assumptions and run representative inputs before adopting a suggestion. **Run only trusted code** as running both versions can repeat side effects.
 
-Choose **Java → Python** for 20 runnable pairs, **Pitfalls** for 15 output predictions, or **Refactor** for 20 challenges. Each challenge checks four cases, input preservation and the presence of the requested Python construct in `solve`. Passing these checks cannot prove a general solution. Drafts, copied input and completion marks stay in `%LOCALAPPDATA%\Java2Python Lab\coach.json`.
+Choose **Java → Python** for 32 three-way comparisons, **Pitfalls** for 15 output predictions, or **Refactor** for 20 challenges. Each challenge checks four cases, input preservation and the presence of the requested Python construct in `solve`. Passing these checks cannot prove a general solution. Drafts, copied input and completion marks stay in `%LOCALAPPDATA%\Java2Python Lab\coach.json`.
 
 ## Visualize an algorithm
 
@@ -176,7 +195,7 @@ Try a sequence that builds on one idea.
 ## Modes and controls
 
 - **Learn** gives you two editable implementations and a Python takeaway. Each original pair opens with real execution traces captured during the build. Edited files need a new run.
-- **Practice** gives you a Java reference and an unfinished Python function. Tests compare the types and values returned by `solve`. Passing all cases marks the current level complete for that lesson. The test counter opens case-by-case results.
+- **Practice** gives you a Java reference and an unfinished Python function. Fill in the function marked `# TODO`, which may be a helper such as `pick`, `checkout` or `quote`. Tests compare the types and values returned by `solve`. Passing all cases marks the current level complete for that lesson. The test counter opens case-by-case results.
 - **Playground** accepts a Java program in a class named `Main` and a Python script. **Input** sends the same text to both programs on standard input. The editors keep separate drafts for all three modes.
 - **Execution trace** shows local variables immediately before each highlighted line. The output boxes always show the final output of the last completed run. Select **Linked** to cycle through synchronized, Java-only and Python-only stepping.
 - **F5** or **Ctrl+Enter** activates the current workspace’s run or check button. **F6** plays or pauses a trace. **F9 / F10** step back and forward. **Escape** stops a run. **F1** opens the guide. **Ctrl+S** exports the focused editor. The editor menus also open UTF-8 files, copy code and reset a draft.
@@ -192,9 +211,13 @@ Lessons, trace edits, shared input, language preference and quiz progress stay i
 
 ## 中文快速入门
 
-在 **学习** 中选择「递归调用」，点击 **分步讲解**，通过「下一处」查看调用、基准条件和逐层返回。第三处可以看到 n 为 5、smaller 为 24，高亮的乘法还未执行。用 **F9/F10** 自由回放，点击「返回讲解处」回到关键步骤。最后点击 **预测输出**，观察基准条件的变化怎样影响返回结果。16 课共 48 个讲解位置，侧栏可重做全部 22 道预测题。
+从 **学习 → 函数与数据流 → 闭包状态**（第 19 课）开始。第二处讲解时，首次调用已经结束，余额仍为 13。选择 **对比写法** 进入教练，按 **F5** 比较闭包和类的输出。把右侧的 `account.add(n)` 改为 `Account(start).add(n)`，预测余额为什么从 `[13, 8, 9]` 变成 `[13, 5, 11]`。点击 **进入课程 → 开始练习 → 进阶**，尝试实现两个互不影响的计数器。
 
-进入 **练习** 后，在「基础」与「进阶」之间切换。递归课从阶乘延伸到欧几里得算法，配对课从最短列表截断延伸到补零配对。两个级别分别保存草稿与进度，共 32 道练习、149 个用例。按 **F5** 检查答案，点击 **分析用例** 查看首个失败原因，按需打开「查看思路」和「查看参考解法」。查看解法不会改动草稿或计入通过记录。
+第 17–20 课涵盖流、生成器、闭包与装饰器，第 21–24 课讲解上下文管理器、泛型、值对象和协议，第 25–28 课探讨函数组合、依赖注入、异步调度与测试替身。教练中的两份 Python 草稿独立保存，可与 Java 参考代码分别比较。选择「惯用写法与直接移植」时无需 JDK。只运行可信代码。练习按用例结果检查，不强制指定实现方式。
+
+在 **学习** 中选择「递归调用」，点击 **分步讲解**，通过「下一处」查看调用、基准条件和逐层返回。第三处可以看到 n 为 5、smaller 为 24，高亮的乘法还未执行。用 **F9/F10** 自由回放，点击「返回讲解处」回到关键步骤。最后点击 **预测输出**，观察基准条件的变化怎样影响返回结果。28 课共 84 个讲解位置，侧栏可重做全部 34 道预测题。
+
+进入 **练习** 后，在「基础」与「进阶」之间切换。递归课从阶乘延伸到欧几里得算法，配对课从最短列表截断延伸到补零配对。两个级别分别保存草稿与进度，共 56 道练习、269 个用例。按 **F5** 检查答案，点击 **分析用例** 查看首个失败原因，按需打开「查看思路」和「查看参考解法」。查看解法不会改动草稿或计入通过记录。
 
 选择 **教练 → 性能对比**，打开「偶数翻倍」并按 **F5**。还可切换到「统计频次」，对比随机整数与大量重复值的耗时。两侧可分别编辑或从代码审查复制，每组草稿独立保存。顶层仅保留导入和函数定义。让 `solve(nums)` 返回结果，保持输入不变，不要打印。
 
@@ -204,7 +227,7 @@ Lessons, trace edits, shared input, language preference and quiz progress stay i
 
 从 Python 编辑器菜单或题库灯泡按钮复制草稿，题库会带上当前用例。点击「内存实验室」可复制代码进行追踪。原草稿和评测进度保持不变。40 条离线规则最多检查 60,000 个字符，编辑和导入时不会执行代码。请只运行可信代码，同时执行两个版本会重复产生副作用。应用建议前请核对适用条件和典型输入。
 
-「Java → Python」包含 20 组可运行对照示例，「易错点」包含 15 道输出预测题，「重构练习」包含 20 道题。每题检查四组用例、输入是否被修改以及 `solve` 中是否出现指定语法，无法证明对所有输入都正确。草稿、复制的输入和完成记录保存在 `%LOCALAPPDATA%\Java2Python Lab\coach.json`。
+「Java → Python」包含 32 组可运行的三种写法对照示例，「易错点」包含 15 道输出预测题，「重构练习」包含 20 道题。每题检查四组用例、输入是否被修改以及 `solve` 中是否出现指定语法，无法证明对所有输入都正确。草稿、复制的输入和完成记录保存在 `%LOCALAPPDATA%\Java2Python Lab\coach.json`。
 
 选择 **可视化** 或使用 `--visualize` 启动，探索二分查找、双指针、滑动窗口、栈、哈希表、编辑距离和递归。「我的代码」内置冒泡排序。修改 JSON 输入（变量 `data`）或 Python 代码后按 **F5** 录制。**F6** 播放或暂停，**F9/F10** 单步回放，**F8** 切换回放断点。点击单元格可置顶数值，点击调用树节点可跳到该次调用。每次最多记录 1,200 个事件或 180 次调用。
 
@@ -228,7 +251,7 @@ Lessons, trace edits, shared input, language preference and quiz progress stay i
 
 顶栏点击 **English** 切换为简体中文。**学习** 中可以对照两种语言的代码，用 F9 / F10 回放。变量值对应高亮语句执行之前，输出框显示整次运行的最终结果。点击 **联动** 可切换为单侧步进。
 
-进入 **练习**，保留 Python 的 `solve` 函数签名，替换 TODO 和 pass 后按 F5。通过全部测试后自动记录进度。**自由编程** 支持自定义 Java 和 Python 程序，输入框为两侧提供相同的标准输入。**预测输出** 可练习负数除法、溢出、取余、字符串、Unicode 和引用等差异。
+进入 **练习**，保留函数签名，完成标有 TODO 的函数后按 F5。部分课程需要实现 `pick`、`checkout` 或 `quote`，并保留提供的 `solve` 调用方。通过全部测试后自动记录进度。**自由编程** 支持自定义 Java 和 Python 程序，输入框为两侧提供相同的标准输入。**预测输出** 可练习负数除法、溢出、取余、字符串、Unicode 和引用等差异。
 
 只运行你信任的代码。执行程序具有你当前账户的文件和网络权限。Java 实时运行需要 JDK 17 或更高版本。
 
@@ -254,7 +277,7 @@ The Windows workflow in `.github/workflows/windows.yml` checks the packaged work
 - `lab/coach.py` manages Code Coach. `lab/coach_rules.py` analyzes the syntax tree. `lab/coach_runner.py` runs explicit comparisons, checks and timings. Edit `lab/coach_patterns.py` and `lab/coach_practice.py` for the exercises.
 - `lab/bench_view.py` displays editable pairs and timing bars. `lab/benchmark.py` generates inputs, checks results and times the functions in a worker.
 - `lab/cases.py` validates custom inputs and builds runnable pairs. `lab/replay.py` caches the most recent linked path and renders pinned variables. Long traces use a narrow band around the diagonal to limit alignment work. Each side still visits every recorded step.
-- `lab/lessons.py` defines the 16 lesson pairs. Keep the events and case explanations in `lab/guides.py`, the follow-up problems in `lab/stretch.py` and the lesson questions in `lab/quiz.py` in the same lesson order. Run `python -m unittest discover -s tests -p test_study.py` to check the trace references and all 149 cases in both languages.
+- `lab/lessons.py` assembles 28 lesson pairs. `lab/advanced.py` contains the last 12 Core and Stretch tasks with bilingual case feedback. `lab/ports.py` contains direct ports and experiments. Keep the events and case explanations in `lab/guides.py`, the follow-up problems in `lab/stretch.py` and the lesson questions in `lab/quiz.py` in the same lesson order. Run `python -m unittest discover -s tests -p test_study.py` to check the trace references and all 269 cases in both languages.
 - `lab/heaptrace.py` captures bounded snapshots and coordinates live stops. `lab/memory_view.py` draws the graph and its memory history. The test suite checks aliasing, cycles, weak references, address reuse and playback without repeating side effects.
 - `lab/inside_lessons.py` contains the 12 Internals lessons, `lab/diagrams.py` draws their diagrams and `lab/internals.py` connects them to the inspector in `lab/microscope.py`. The build uses `tools/record_internals.py` and `tools/compare_vms.py` to verify the sample outputs and save compiled instruction listings. Rebuilding needs a full JDK with `javap`.
 - `tools/easy.txt`, `tools/medium.txt` and `tools/hard.txt` contain the methods and examples. `tools/notes.py` holds walkthroughs and porting tips, and `tools/extra.py` supplies additional test inputs.

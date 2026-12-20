@@ -42,6 +42,7 @@ with zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=
         "README.md",
         "PROBLEMS.md",
         "walkthrough.png",
+        "compare-styles.png",
         "stretch.png",
         "coach.png",
         "benchmark.png",
@@ -154,7 +155,7 @@ with zipfile.ZipFile(dest) as z:
 
         from lab.stretch import STRETCH
 
-        for lesson in STRETCH:
+        for lesson in LESSONS + STRETCH:
             result = run_example(
                 lang="python",
                 stdin="",
@@ -164,17 +165,19 @@ with zipfile.ZipFile(dest) as z:
             )
             assert not result["error"] and len(result["checks"]) == len(lesson.cases), result
             assert all(c[-1] for c in result["checks"]), (lesson.title, result)
-        print(len(STRETCH), "Stretch exercises verified.")
+        print(len(LESSONS), "Core and", len(STRETCH), "Stretch exercises verified.")
 
         pair = run_example(coach="review", code=COACH_DEMO, other=analyze(COACH_DEMO)[0].replacement)["pair"]
         assert len(pair) == 2 and all(not r["error"] and r["output"] == "[16, 8, 12]\n" for r in pair), pair
         for pattern in PATTERNS:
-            result = run_example(coach="review", code=pattern.python)["pair"][0]
-            assert not result["error"] and result["output"].strip() == pattern.expected, (
+            pair = run_example(coach="review", code=pattern.python, other=pattern.direct)["pair"]
+            assert len(pair) == 2 and all(
+                not r["error"] and r["output"].strip() == pattern.expected for r in pair
+            ), (
                 pattern.title,
-                result,
+                pair,
             )
-        print("Coach demo and", len(PATTERNS), "Python examples verified.")
+        print("Coach demo and", len(PATTERNS), "pairs of Python implementations verified.")
         from lab.coach_practice import CHALLENGES
 
         demo = CHALLENGES[0]

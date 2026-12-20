@@ -1,5 +1,6 @@
 """A second practice problem for each lesson. Order matches lab.lessons.LESSONS."""
 
+from lab import advanced
 from lab.lessons import make_lesson
 
 STRETCH = []
@@ -661,3 +662,7 @@ exercise(
     ],
     imports="import java.util.Arrays;",
 )
+
+for task in advanced.STRETCH:
+    STRETCH.append(task.build(make_lesson))
+    CASE_TIPS.append(task.tips)

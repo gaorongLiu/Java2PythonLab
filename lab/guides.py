@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from lab import advanced
+
 
 @dataclass(frozen=True)
 class Stop:
@@ -474,3 +476,249 @@ GUIDES = [
         ),
     ),
 ]
+
+# Each row points at an actual pre-line snapshot. Keep these in advanced.CORE order.
+ADVANCED_STOPS = [
+    [
+        (
+            4,
+            5,
+            "positive is a generator. Creating it has done no filtering yet. Like a Java Stream pipeline, it needs a consumer to ask for values.",
+            "positive 是生成器，创建时还没有筛选数据。与 Java Stream 流水线一样，需要使用方主动取值。",
+        ),
+        (
+            5,
+            6,
+            "islice limits successful matches. To find two positives, the pipeline must examine −3, 2, 0 and 4. Limiting the raw input first would keep only 2.",
+            "islice 限制匹配项的数量。为了找到两个正数，需要检查 −3、2、0、4。若先截取原输入再筛选，只会留下 2。",
+        ),
+        (
+            13,
+            7,
+            "total is 4 + 16. The consumer has enough items and leaves 9 unread. Replace islice with a full list slice to see where early stopping is lost.",
+            "total 为 4 + 16。使用方已取得足够元素，9 未被读取。换成先生成完整列表再切片，观察提前停止在哪里失效。",
+        ),
+    ],
+    [
+        (
+            7,
+            6,
+            "The first 4 is about to leave the generator. Execution pauses at yield. previous is still None until list requests another value.",
+            "生成器即将交出首个 4。执行会在 yield 处暂停，直到 list 再次请求时 previous 才会从 None 更新。",
+        ),
+        (
+            10,
+            5,
+            "The generator resumed, assigned previous = 4 and reached the second 4. This comparison skips a duplicate without allocating a second collection.",
+            "生成器恢复后执行 previous = 4，来到第二个 4。此次比较会跳过重复项，无需再分配一个集合。",
+        ),
+        (
+            17,
+            6,
+            "Now previous is 2, so the final 4 begins a new run. A global seen set would wrongly remove it. Only the immediate predecessor matters.",
+            "现在 previous 为 2，最后的 4 开始新的一段。全局去重集合会误删它，判断时只需要前一项。",
+        ),
+    ],
+    [
+        (
+            6,
+            6,
+            "The first call receives delta = 3. balance comes from the enclosing solve frame. Without nonlocal the assignment would make balance local and its initial read would fail.",
+            "首次调用收到 delta = 3，balance 来自外层 solve。没有 nonlocal 时赋值会使 balance 成为局部变量，首次读取便会失败。",
+        ),
+        (
+            9,
+            6,
+            "The next call sees balance = 13, even though the first add frame has returned. The function holds a reference to the shared cell.",
+            "第一次 add 已返回，下次调用仍能看到 balance = 13。函数保留着对共享存储单元的引用。",
+        ),
+        (
+            13,
+            7,
+            "After the withdrawal and final deposit the balance is 9. A second call to solve creates a fresh cell, just as constructing another Account creates a new field.",
+            "取款和最后一次存款后余额为 9。再次调用 solve 会创建新存储单元，如同新建 Account 会获得独立字段。",
+        ),
+    ],
+    [
+        (
+            8,
+            8,
+            "normalize is returning wrapped. The name label will point to this wrapper. The Java annotation supplies metadata and its caller explicitly performs normalization.",
+            "normalize 即将返回 wrapped，名字 label 会指向这个包装函数。Java 注解提供元数据，调用者显式执行规范化。",
+        ),
+        (
+            11,
+            7,
+            "Inside wrapped, text still has spaces but clean is 'lab'. The wrapper calls the original function once with this normalized argument.",
+            "进入 wrapped 后，text 仍带空格，clean 已是 'lab'。包装器用规范化的参数调用一次原函数。",
+        ),
+        (
+            12,
+            13,
+            "Only now does the original label body run. Changing the order would place spaces inside the brackets, where a later strip could no longer remove them.",
+            "现在才执行原 label 函数体。若交换顺序，空格会留在方括号内部，之后的 strip 无法去掉它们。",
+        ),
+    ],
+    [
+        (
+            6,
+            7,
+            "The with block owns the open StringIO buffer. int is about to reject 'bad'. Predict whether the stream will close before the exception handler runs.",
+            "with 块正在使用打开的 StringIO。int 即将拒绝 'bad'。预测进入异常处理之前流是否会关闭。",
+        ),
+        (
+            9,
+            9,
+            "Control reached except through the context manager’s exit path. The stream has already closed, and the ValueError still reaches the caller’s handler.",
+            "控制流程经上下文管理器的退出逻辑进入 except。此时流已经关闭，ValueError 仍会传给调用者的处理分支。",
+        ),
+        (
+            11,
+            11,
+            "value is 7 and state is 'closed'. The same exit rule applies to a normal return. Compare this with Java’s try-with-resources.",
+            "value 为 7，state 为 'closed'。正常返回时也遵循同样的退出规则，可与 Java 的自动资源管理对照。",
+        ),
+    ],
+    [
+        (
+            1,
+            2,
+            "T gives the type checker a name for the common element type. It is used by the item sequence, the fallback and the return annotation.",
+            "T 给类型检查器提供表示元素类型的名字。序列元素、备用值和返回值注解都引用它。",
+        ),
+        (
+            6,
+            5,
+            "The string 'lab' is a sequence of strings of length one. The check explicitly excludes −1, even though a normal Python subscript would accept it.",
+            "字符串 'lab' 可作为单字符字符串序列。普通 Python 下标允许 −1，但此处的边界检查显式排除了它。",
+        ),
+        (
+            7,
+            6,
+            "Index 1 returns 'a'. The same generic helper accepts integer sequences in Stretch. Annotations describe intended relationships and do no runtime conversion.",
+            "下标 1 返回 'a'。同一个泛型辅助函数在进阶练习中可接收整数序列。注解描述类型关系，运行时不会自动转换。",
+        ),
+    ],
+    [
+        (
+            11,
+            12,
+            "The first Point(1, 4) is ready for insertion. frozen=True and the integer fields let the dataclass generate a usable hash as well as equality.",
+            "首个 Point(1, 4) 正要加入集合。冻结数据类的字段均为整数，可以生成可用的哈希和相等比较。",
+        ),
+        (
+            17,
+            12,
+            "A third object has just been constructed. Its fields match the first point. The set uses the hash to find candidates and equality to decide whether a match exists.",
+            "第三个对象已经创建，字段与首个坐标相同。集合先用哈希定位候选项，再通过相等比较确认匹配。",
+        ),
+        (
+            19,
+            13,
+            "Only two points remain. Java records give the same result for these fields. Freezing an outer object alone would still leave a list field mutable and unhashable.",
+            "集合里只有两个坐标。Java record 在这些字段上得到相同结果。仅冻结外层对象仍会让列表字段可变且无法哈希。",
+        ),
+    ],
+    [
+        (
+            12,
+            8,
+            "Flat is constructed with discount 4. Its declaration never names Pricing. The charge method’s signature supplies the structure a static checker needs.",
+            "Flat 的折扣为 4。类声明没有提到 Pricing，charge 的方法签名提供了静态检查器需要的结构。",
+        ),
+        (
+            14,
+            14,
+            "checkout only invokes rule.charge. A different object could implement a threshold or percentage discount without changing this loop.",
+            "checkout 只调用 rule.charge。另一个对象可以实现门槛折扣或百分比折扣，而无需改动这个循环。",
+        ),
+        (
+            20,
+            11,
+            "The last price is 3. The rule clamps this charge to zero before the sum. Clamping the whole basket after discounting would give a different total.",
+            "最后一个价格是 3。规则会在求和之前把这一项限制为零。若整篮商品打折后再限制总额，会得到不同结果。",
+        ),
+    ],
+    [
+        (
+            7,
+            10,
+            "The first partial has already bound coupon = 8. Calling it with price = 4 supplies the remaining argument to discount.",
+            "第一个 partial 已绑定 coupon = 8。用 price = 4 调用它，补齐 discount 的另一个参数。",
+        ),
+        (
+            10,
+            10,
+            "price is now zero. The second step receives this value and adds 3. Both callables expose the same one-argument shape to the loop.",
+            "price 现在是零。第二步接收这个值并加 3。两个可调用对象对于循环都是单参数函数。",
+        ),
+        (
+            12,
+            11,
+            "The final fee survives. Reversing these two steps would discount 4 + 3 down to zero. Ordering is part of the pricing policy.",
+            "最终保留了费用。交换两个步骤会让 4 + 3 被抵扣为零。顺序也是定价规则的一部分。",
+        ),
+    ],
+    [
+        (
+            5,
+            12,
+            "Passing delivery supplies a callable. Writing delivery() here would run it immediately and pass a number. Java’s supplier lambda makes the same delay explicit.",
+            "传入 delivery 会提供可调用对象。这里写 delivery() 会立即执行并传入数字。Java 的供应者 lambda 也可显式延迟执行。",
+        ),
+        (
+            6,
+            4,
+            "subtotal is 25, below 30, so a lookup is necessary. At 30 this branch would return immediately, avoiding the provider altogether.",
+            "小计 25 低于 30，需要查询。若小计为 30，此分支会直接返回，完全跳过提供者。",
+        ),
+        (
+            8,
+            10,
+            "The injected function returns its captured fee of 4. A test can inject a counting function to check both the total and whether a lookup happened.",
+            "注入的函数返回捕获的费用 4。测试时可注入计数函数，同时验证总价和查询是否发生。",
+        ),
+    ],
+    [
+        (
+            6,
+            9,
+            "batch is running on the event loop. Calling double creates two coroutines. gather schedules them and suspends batch while it waits for both results.",
+            "batch 正在事件循环上运行。调用 double 创建两个协程，gather 调度它们，并在等待结果时暂停 batch。",
+        ),
+        (
+            8,
+            4,
+            "The first task yielded at sleep(0). Now the second has n = 2. This handoff is cooperative and does not require another Python worker thread.",
+            "第一个任务在 sleep(0) 处让出执行权。现在第二个任务的 n 为 2。这个协作式切换无需新的 Python 工作线程。",
+        ),
+        (
+            11,
+            10,
+            "Both results are available. gather assigns 14 to a and 4 to b by input order. A slower first operation would still occupy the first slot.",
+            "两个结果均已就绪。gather 按输入顺序把 14 赋给 a、4 赋给 b。即使首个操作更慢也仍占第一个位置。",
+        ),
+    ],
+    [
+        (
+            8,
+            6,
+            "The reading 5 passes the threshold. The real alert rule is running, but send is a mock, so this call will record an argument locally.",
+            "读数 5 超过阈值。真实告警规则正在运行，send 是模拟对象，此次调用只在本地记录参数。",
+        ),
+        (
+            16,
+            6,
+            "The last reading 7 also qualifies. Earlier calls recorded 5 and 8. Checking just the largest value would miss this ordering detail.",
+            "最后的读数 7 也符合要求。先前已记录 5 和 8。仅检查最大值会遗漏这项顺序信息。",
+        ),
+        (
+            19,
+            12,
+            "The last argument is 7 after three calls. call_count and call_args cannot expose a swapped first pair. The Stretch exercise compares the entire log.",
+            "三次调用后的最后参数是 7。只看 call_count 和 call_args 无法检测前两项对调，进阶练习将比较完整记录。",
+        ),
+    ],
+]
+
+GUIDES.extend(guide(stops, *task.tips) for task, stops in zip(advanced.CORE, ADVANCED_STOPS, strict=True))

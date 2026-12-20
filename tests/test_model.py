@@ -18,7 +18,7 @@ class Tests(unittest.TestCase):
     def test_01_lessons(self):
         with ThreadPoolExecutor(3) as pool:
             data = list(pool.map(verify, enumerate(LESSONS)))
-        self.assertEqual(len(data), 16)
+        self.assertEqual(len(data), 28)
         for lesson, snap, result in zip(LESSONS, RECORDED, data, strict=True):
             self.assertIsNotNone(result)
             self.assertEqual(result["hash"], snap["hash"])

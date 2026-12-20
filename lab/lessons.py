@@ -1,14 +1,18 @@
 """Paired programs. Each reference implements solve() and prints one sample result."""
 
+import ast
 from dataclasses import dataclass
 from textwrap import indent
 import json
+
+from lab import advanced
 
 CHAPTERS = [
     ("First steps", "基础入门"),
     ("Collections", "集合类型"),
     ("Functions & objects", "函数与对象"),
     ("Python patterns", "Python 惯用法"),
+    *advanced.CHAPTERS,
 ]
 
 
@@ -22,16 +26,27 @@ class Lesson:
     practice: str
     cases: list
     preserve_inputs: bool = False
+    practice_target: str = "solve"
 
 
 LESSONS = []
 
 
 def make_lesson(
-    title, summary, insight, java, python, cases, *, imports="", helpers="", before="", preserve_inputs=False
+    title,
+    summary,
+    insight,
+    java,
+    python,
+    cases,
+    *,
+    imports="",
+    helpers="",
+    before="",
+    preserve_inputs=False,
+    practice_target="solve",
 ):
     head, body = java.split("\n", 1)
-    signature = python.splitlines()[0]
     call = cases[0][0]
     argtypes = head.split("solve(")[1].split(")")[0].split(", ")
 
@@ -54,8 +69,26 @@ def make_lesson(
     )
     example = (before.strip() + "\n\n" if before else "") + python.strip()
     footer = "\n\nprint(solve(" + b + "))\n"
-    starter = (before.strip() + "\n\n" if before else "") + signature + "\n    # TODO\n    pass"
-    return Lesson(title, summary, insight, prog, example + footer, starter + footer, cases, preserve_inputs)
+    # Some exercises ask for a reusable helper and leave the supplied solve adapter intact.
+    target = next(
+        fn for fn in ast.parse(example).body if isinstance(fn, ast.FunctionDef) and fn.name == practice_target
+    )
+    lines = example.splitlines()
+    first = target.body[0]
+    start = min([first.lineno, *(node.lineno for node in getattr(first, "decorator_list", []))])
+    lines[start - 1 : target.end_lineno] = ["    # TODO", "    pass"]
+    starter = "\n".join(lines)
+    return Lesson(
+        title,
+        summary,
+        insight,
+        prog,
+        example + footer,
+        starter + footer,
+        cases,
+        preserve_inputs,
+        practice_target,
+    )
 
 
 def lesson(*args, **kwargs):
@@ -442,3 +475,6 @@ lesson(
     [([[3, 7, 1], 5], "yes"), ([[], 2], "no"), ([[2, 2], 2], "no"), ([[-1, -2], -3], "yes")],
     imports="import java.util.Arrays;",
 )
+
+ADVANCED_START = len(LESSONS)
+LESSONS.extend(task.build(make_lesson) for task in advanced.CORE)

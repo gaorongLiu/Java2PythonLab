@@ -13,7 +13,9 @@ from PyQt5.QtCore import Qt
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication
 
-from lab.coach_patterns import PATTERNS
+from lab.coach_patterns import PATTERNS, PATTERN_START
+from lab.lessons import LESSONS, ADVANCED_START
+from lab.execution import python_run
 from lab.coach_practice import CHALLENGES, DEMO, PITFALLS
 from lab.coach_rules import analyze
 from lab.coach_runner import evaluate
@@ -106,10 +108,25 @@ class Review(unittest.TestCase):
 
 
 class Exercises(unittest.TestCase):
+    def test_direct_ports_on_advanced_cases(self):
+        for i, pattern in enumerate(PATTERNS[PATTERN_START:], ADVANCED_START):
+            with self.subTest(title=pattern.title):
+                self.assertEqual(pattern.lesson_index, i)
+                lesson = LESSONS[i]
+                self.assertEqual(pattern.java, lesson.java)
+                report = python_run(pattern.direct, "", lesson.cases, preserve_inputs=True)
+                self.assertFalse(report["error"], report)
+                self.assertEqual(len(report["checks"]), 5)
+                self.assertTrue(all(c[3] for c in report["checks"]), report)
+
     def test_patterns_in_both_languages(self):
-        self.assertEqual(len(PATTERNS), 20)
+        self.assertEqual(len(PATTERNS), 32)
         classes, calls = [], []
         for i, item in enumerate(PATTERNS):
+            direct = evaluate(item.direct)
+            self.assertFalse(direct["error"], (item.title, direct))
+            self.assertEqual(direct["output"].strip(), item.expected, item.title)
+            self.assertTrue(all(item.port.tradeoff + item.port.experiment))
             report = evaluate(item.python)
             self.assertFalse(report["error"], report)
             self.assertEqual(report["output"].strip(), item.expected)
@@ -258,6 +275,44 @@ class CoachUI(unittest.TestCase):
         self.assertEqual(b.edit.toPlainText(), code)
         self.assertEqual(b.cases.currentIndex(), 1)
         self.assertFalse(b.result)
+
+    def test_compare_styles_and_independent_drafts(self):
+        w, c = self.w, self.c
+        w.navigate(index=18, tab=0)
+        w.port_btn.click()
+        self.assertTrue(w.coach_open)
+        self.assertEqual(c.lesson.lesson_index, 18)
+        self.assertEqual(c.pair_style.currentIndex(), 2)
+        self.assertFalse(c.port_edit.isReadOnly())
+        self.assertIn("nonlocal", c.edit.toPlainText())
+        self.assertIn("class Account", c.port_edit.toPlainText())
+        self.assertFalse(w.jobs)
+        w.run()
+        self.assertIn("Outputs match", self.wait())
+        c.port_edit.setPlainText("print(9)")
+        c.edit.setPlainText("print(3)")
+        self.assertNotIn("Outputs match", c.result.toPlainText())
+        c.pair_style.setCurrentIndex(1)
+        self.assertEqual(c.edit.toPlainText(), "print(9)")
+        self.assertEqual(c.java.toPlainText(), LESSONS[18].java)
+        c.pair_style.setCurrentIndex(0)
+        self.assertEqual(c.edit.toPlainText(), "print(3)")
+        c.pair_style.setCurrentIndex(2)
+        w.run()
+        self.assertIn("Outputs differ", self.wait())
+        w.translate()
+        c = w.coach
+        self.assertEqual(c.port_edit.toPlainText(), "print(9)")
+        self.assertEqual(c.edit.toPlainText(), "print(3)")
+        c.port_reset.click()
+        self.assertIn("class Account", c.port_edit.toPlainText())
+        c.port_edit.undo()
+        self.assertEqual(c.port_edit.toPlainText(), "print(9)")
+        c.lesson_btn.click()
+        self.assertFalse(w.coach_open)
+        self.assertEqual(w.index, 18)
+        self.assertEqual(w.edits["python"].toPlainText(), LESSONS[18].python)
+        self.assertFalse(w.passed)
 
     def test_patterns_prediction_and_theme(self):
         w, c = self.w, self.c

@@ -45,7 +45,7 @@ from lab.paint import (
 )
 from lab import __version__
 from lab.editor import Editor
-from lab.lessons import LESSONS, CHAPTERS
+from lab.lessons import LESSONS, CHAPTERS, ADVANCED_START
 from lab.guides import GUIDES
 from lab.stretch import STRETCH, CASE_TIPS
 from lab.execution import failure, LIMIT, OUT
@@ -345,6 +345,13 @@ class Lab(QMainWindow):
         for w in (self.kicker, self.title, self.sub):
             titles.addWidget(w)
         self.sub.setWordWrap(True)
+        self.port_btn = btn(
+            self.t("Compare styles", "对比写法"),
+            kind="secondary",
+            hint=self.t("Compare both Python versions in Coach", "在教练中对比两种 Python 写法"),
+        )
+        self.port_btn.clicked.connect(lambda: self.coach.compare_lesson(self.index))
+        row.addWidget(self.port_btn)
         self.walk_btn = btn(self.t("Walkthrough", "分步讲解"), "book", "secondary", c=PURPLE)
         self.walk_btn.clicked.connect(self.toggle_walk)
         row.addWidget(self.walk_btn)
@@ -826,6 +833,7 @@ class Lab(QMainWindow):
         play = self.tab == 2
         t = self.t
         self.walk_btn.setVisible(self.tab == 0)
+        self.port_btn.setVisible(self.tab == 0 and self.index >= ADVANCED_START)
         self.level_bar.setVisible(self.tab == 1)
         for i, button in enumerate(self.level_buttons):
             button.setChecked(i == int(self.advanced))
@@ -1228,8 +1236,8 @@ class Lab(QMainWindow):
             self.tip_head.setText(t("Your challenge", "练习任务"))
             self.tip_body.setText(
                 t(
-                    "Implement solve() in Python. Keep its signature and press F5 to test your answer.",
-                    "在 Python 中完成 solve()，保留函数签名，按 F5 测试答案。",
+                    f"Implement {self.lesson.practice_target}() in Python. Keep its signature and press F5 to test your answer.",
+                    f"在 Python 中完成 {self.lesson.practice_target}()，保留函数签名，按 F5 测试答案。",
                 )
             )
             self.challenge.setText(t("Show hint", "查看提示"))
@@ -1711,6 +1719,13 @@ class Lab(QMainWindow):
                 t(
                     "Walkthrough follows three points in the original trace. Predict output checks the same idea on a new example. Practice has separate Core and Stretch drafts. After F5, choose Review case to inspect the first failure, then reveal an approach and a worked solution.",
                     "分步讲解会定位到原始轨迹的三个关键位置。预测输出用新例子检查同一知识点。基础和进阶练习分别保存草稿。按 F5 后可通过分析用例查看首次失败，再逐步查看思路和参考解法。",
+                ),
+            ),
+            (
+                t("Compare styles", "对比写法"),
+                t(
+                    "In Learn lessons 17–28, Compare styles opens both Python versions in Coach. The picker also pairs either version with Java. Edit the Python drafts independently and press F5 to run the visible pair. Open lesson returns to the guided trace. Only run trusted code.",
+                    "在第 17 至 28 课点击「对比写法」可在教练中打开两种 Python 实现，选择器也能将任一版本与 Java 比较。两个 Python 草稿分别保存，按 F5 运行当前两侧代码。「进入课程」可返回分步讲解。只运行可信代码。",
                 ),
             ),
             (

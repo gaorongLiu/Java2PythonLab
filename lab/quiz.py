@@ -271,5 +271,137 @@ QUIZ.extend(
                 "Java 遇到 4 就结束。Python 调用 any 时列表已经构建完毕。去掉方括号，any 便可检查两次后停止。",
             ),
         ),
+        Question(
+            ("Limit before filtering", "先限制再筛选"),
+            "int n = java.util.stream.IntStream.of(-1, 2, 3)\n    .limit(2).filter(x -> x > 0).sum();\nSystem.out.println(n);",
+            "from itertools import islice\nxs = (x for x in [-1, 2, 3] if x > 0)\nprint(sum(islice(xs, 2)))",
+            (("2", "2"), ("2", "5"), ("5", "5")),
+            1,
+            (
+                "Java spends one slot on −1. Python spends both slots on successful matches, so 3 is included.",
+                "Java 的一个名额被 −1 占用。Python 把两个名额都留给匹配值，因此 3 也参与求和。",
+            ),
+        ),
+        Question(
+            ("Resume an iterator", "恢复迭代器"),
+            "var xs = java.util.List.of(2, 3);\nvar it = xs.iterator();\nit.next();\nSystem.out.println(xs.iterator().next());",
+            "def values():\n    yield 2\n    yield 3\nit = values()\nnext(it)\nprint(next(it))",
+            (("3", "3"), ("2", "2"), ("2", "3")),
+            2,
+            (
+                "Java obtains a fresh iterator for the last read. Python resumes the original generator after its first yield.",
+                "Java 最后重新取得一个迭代器。Python 从原生成器的第一次 yield 之后继续。",
+            ),
+        ),
+        Question(
+            ("Capture a loop variable", "捕获循环变量"),
+            "var jobs = new java.util.ArrayList<java.util.function.IntSupplier>();\nfor (int i = 0; i < 3; i++) {\n    int copy = i;\n    jobs.add(() -> copy);\n}\nSystem.out.println(jobs.get(0).getAsInt());",
+            "jobs = [lambda: i for i in range(3)]\nprint(jobs[0]())",
+            (("0", "2"), ("0", "0"), ("2", "2")),
+            0,
+            (
+                "Each Java copy belongs to one iteration. The Python closures read the same final binding. A default argument such as lambda i=i: i captures the current value.",
+                "每次 Java 循环都有独立的 copy。Python 闭包在调用时读取同一绑定的最终值。使用 lambda i=i: i 可以保存当时的值。",
+            ),
+        ),
+        Question(
+            ("When a decorator runs", "装饰器何时执行"),
+            "class Service {\n    @Deprecated void work() {}\n}\nSystem.out.println(0);",
+            "events = []\ndef register(fn):\n    events.append(fn)\n    return fn\n@register\ndef work(): pass\nprint(len(events))",
+            (("0", "0"), ("0", "1"), ("1", "1")),
+            1,
+            (
+                "Attaching @Deprecated alone makes no call to work. Python calls register when work is defined, before anyone invokes work.",
+                "仅加 @Deprecated 不会调用 work。Python 在定义 work 时就执行 register，早于任何对 work 的调用。",
+            ),
+        ),
+        Question(
+            ("Leaving a block", "退出资源块"),
+            'var in = new java.util.Scanner("5");\ntry (in) { in.nextInt(); }\ntry { in.hasNext(); }\ncatch (IllegalStateException e) {\n    System.out.println(1);\n}',
+            "from io import StringIO\nwith StringIO('5') as stream:\n    stream.read()\nprint(int(stream.closed))",
+            (("0", "0"), ("1", "0"), ("1", "1")),
+            2,
+            (
+                "Both scopes closed the resource. The Java check raises an exception. The Python closed attribute can be read after exit.",
+                "两侧离开作用域后均已关闭资源。Java 的检查会抛出异常，Python 退出后仍可读取 closed 属性。",
+            ),
+        ),
+        Question(
+            ("A negative index", "负下标"),
+            "var xs = java.util.List.of(8, 9);\nint i = -1;\nSystem.out.println(i < 0 ? 5 : xs.get(i));",
+            "from typing import Sequence\ndef last(xs: Sequence[int]) -> int:\n    return xs[-1]\nprint(last([8, 9]))",
+            (("5", "9"), ("5", "5"), ("9", "9")),
+            0,
+            (
+                "The Java guard returns the fallback. The annotation leaves normal Python indexing intact, so −1 selects the last element.",
+                "Java 的保护条件返回备用值。类型注解不改变 Python 的下标规则，−1 仍会选择末项。",
+            ),
+        ),
+        Question(
+            ("Key equality", "键的相等性"),
+            "record Key(int id) {}\nvar s = new java.util.HashSet<Key>();\ns.add(new Key(1));\ns.add(new Key(1));\nSystem.out.println(s.size());",
+            "from dataclasses import dataclass\n@dataclass(eq=False)\nclass Key:\n    id: int\nprint(len({Key(1), Key(1)}))",
+            (("2", "2"), ("1", "1"), ("1", "2")),
+            2,
+            (
+                "Java records compare component values. Here eq=False leaves object identity as the Python equality rule, so both instances survive.",
+                "Java record 依据字段值比较。这里 eq=False 保留基于对象身份的相等规则，因此两个实例都被保留。",
+            ),
+        ),
+        Question(
+            ("Structural matching", "结构匹配"),
+            "class Tag { int cost() { return 4; } }\nSystem.out.println(new Tag().cost());",
+            "from typing import Protocol\nclass Priced(Protocol):\n    def cost(self) -> int: ...\nclass Tag:\n    def cost(self): return 4\ndef price(t: Priced): return t.cost()\nprint(price(Tag()))",
+            (("4", "Error"), ("4", "4"), ("Error", "4")),
+            1,
+            (
+                "The Python object supplies cost. Ordinary calls work without explicit protocol inheritance. An annotation alone does not add runtime validation.",
+                "Python 对象提供了 cost，无需显式继承协议就能调用。单独的类型注解不会添加运行时验证。",
+            ),
+        ),
+        Question(
+            ("Order of composition", "组合顺序"),
+            "java.util.function.IntUnaryOperator twice = n -> n * 2;\nSystem.out.println(twice.andThen(n -> n + 1).applyAsInt(3));",
+            "steps = (lambda x: x + 1, lambda x: 2 * x)\nn = 3\nfor fn in steps:\n    n = fn(n)\nprint(n)",
+            (("7", "8"), ("8", "8"), ("7", "7")),
+            0,
+            (
+                "Java doubles 3 before adding one. Python adds one before doubling, producing 8.",
+                "Java 先把 3 翻倍再加一。Python 先加一再翻倍，得到 8。",
+            ),
+        ),
+        Question(
+            ("Lazy dependency", "延迟调用依赖"),
+            "int[] calls = {0};\njava.util.function.IntSupplier fee = () -> ++calls[0];\nint total = 50 >= 30 ? 50 : 50 + fee.getAsInt();\nSystem.out.println(calls[0]);",
+            "calls = []\ndef fee():\n    calls.append(1)\n    return 4\ndef quote(cost, extra):\n    return cost if cost >= 30 else cost + extra\nquote(50, fee())\nprint(len(calls))",
+            (("0", "0"), ("1", "1"), ("0", "1")),
+            2,
+            (
+                "The Java branch skips the supplier. Python evaluates fee() before entering quote. Pass the callable to delay that work.",
+                "Java 分支跳过了供应者。Python 进入 quote 之前已求值 fee()。要推迟工作可以传入函数本身。",
+            ),
+        ),
+        Question(
+            ("Creating work", "创建异步工作"),
+            "var f = java.util.concurrent.CompletableFuture\n    .supplyAsync(() -> 7);\nSystem.out.println(f.join());",
+            "import asyncio\nseen = []\nasync def run(): seen.append(7)\njob = run()\nprint(len(seen))\nasyncio.run(job)",
+            (("7", "1"), ("7", "0"), ("0", "0")),
+            1,
+            (
+                "join waits for the submitted computation. The Python coroutine body first runs after the print, when asyncio.run drives it.",
+                "join 会等待已经提交的计算。Python 在打印之后才由 asyncio.run 驱动协程体。",
+            ),
+        ),
+        Question(
+            ("Calls versus values", "调用次数与不同值"),
+            "var seen = new java.util.HashSet<Integer>();\nseen.add(3);\nseen.add(3);\nSystem.out.println(seen.size());",
+            "from unittest.mock import Mock\nsend = Mock()\nsend(3)\nsend(3)\nprint(send.call_count)",
+            (("1", "2"), ("2", "2"), ("1", "1")),
+            0,
+            (
+                "The set collapses equal entries. A mock records both calls, which matters when checking for duplicate side effects.",
+                "集合合并相等的值。模拟对象会记录两次调用，适合检查重复的副作用。",
+            ),
+        ),
     ]
 )

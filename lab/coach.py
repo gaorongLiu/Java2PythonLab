@@ -17,7 +17,8 @@ from PyQt5.QtWidgets import (
 )
 from lab import theme
 from lab.bench_view import BenchView, PRESETS
-from lab.coach_patterns import PATTERNS
+from lab.coach_patterns import PATTERNS, PATTERN_START
+from lab.lessons import ADVANCED_START
 from lab.coach_practice import CHALLENGES, PITFALLS, DEMO, DEMO_CALL
 from lab.coach_rules import analyze
 from lab.editor import Editor
@@ -93,6 +94,9 @@ class Coach(QWidget):
         main = layout(self.workbook, vertical=True, gap=13, pad=(18, 16, 18, 17))
         root.addWidget(self.workbook, 1)
         self.heading(main)
+        style = s.get("pair_style")
+        if type(style) is int and 0 <= style < self.pair_style.count():
+            self.pair_style.setCurrentIndex(style)
         self.panels = Panels(lab, "coach")
         main.addWidget(self.panels, 1)
         self.panes()
@@ -104,7 +108,13 @@ class Coach(QWidget):
 
     @property
     def key(self):
+        if self.mode == 1 and self.pair_style.currentIndex() == 1:
+            return self.port_key
         return f"{self.mode}.{self.indices[self.mode] if self.mode else 0}"
+
+    @property
+    def port_key(self):
+        return f"1.{self.indices[1]}.direct"
 
     @property
     def lesson(self):
@@ -114,7 +124,7 @@ class Coach(QWidget):
         if not self.mode:
             return self.baseline
         if self.mode == 1:
-            return self.lesson.python
+            return self.lesson.direct if self.pair_style.currentIndex() == 1 else self.lesson.python
         if self.mode == 2:
             return self.lesson.original
         return self.lesson.script()
@@ -157,6 +167,21 @@ class Coach(QWidget):
         main.addLayout(row)
         self.title = shrink(label("", 23, INK, 700))
         row.addWidget(self.title, 1)
+        self.pair_style = QComboBox()
+        self.pair_style.setObjectName("visualPicker")
+        self.pair_style.setAccessibleName(t("Choose two implementations", "选择两种实现"))
+        self.pair_style.addItems(
+            [
+                t("Idiom vs Java", "惯用写法与 Java"),
+                t("Direct port vs Java", "直接移植与 Java"),
+                t("Idiom vs direct port", "惯用写法与直接移植"),
+            ]
+        )
+        self.pair_style.currentIndexChanged.connect(self.change_pair)
+        row.addWidget(self.pair_style)
+        self.lesson_btn = btn(t("Open lesson", "进入课程"), kind="secondary")
+        self.lesson_btn.clicked.connect(lambda: self.lab.navigate(index=self.lesson.lesson_index, tab=0))
+        row.addWidget(self.lesson_btn)
         self.demo_btn = btn(t("Loop demo", "循环示例"), kind="secondary")
         self.demo_btn.clicked.connect(lambda: self.import_program(DEMO, ""))
         self.time_btn = btn(
@@ -183,7 +208,8 @@ class Coach(QWidget):
         top = layout(gap=8, pad=(14, 9, 12, 9))
         left.addLayout(top)
         top.addWidget(mark("python", 22))
-        top.addWidget(label(t("Your Python", "你的 Python"), 15, INK, 600))
+        self.edit_title = label("", 15, INK, 600)
+        top.addWidget(self.edit_title)
         top.addStretch()
         self.undo_btn = btn(t("Undo", "撤销"), kind="link", hint=t("Undo the last edit", "撤销上次修改"))
         top.addWidget(self.undo_btn)
@@ -210,6 +236,11 @@ class Coach(QWidget):
         self.reveal_btn.clicked.connect(self.reveal)
         top.addWidget(self.apply_btn)
         top.addWidget(self.reveal_btn)
+        self.port_reset = btn(
+            sym="reset", hint=t("Reset direct port · Ctrl+Z to undo", "重置直接移植版 · Ctrl+Z 撤销")
+        )
+        self.port_reset.clicked.connect(self.reset_port)
+        top.addWidget(self.port_reset)
         rule(right)
         right.addSpacing(8)
         self.other = QStackedWidget()
@@ -218,6 +249,10 @@ class Coach(QWidget):
         for editor in (self.python, self.java):
             editor.setReadOnly(True)
             self.other.addWidget(editor)
+        self.port_edit = Editor()
+        self.port_edit.setAccessibleName(t("Direct Python port", "Python 直接移植"))
+        self.port_edit.textChanged.connect(self.port_changed)
+        self.other.addWidget(self.port_edit)
         right.addWidget(self.other, 1)
         right.addSpacing(8)
 
@@ -236,7 +271,7 @@ class Coach(QWidget):
         self.predict.currentIndexChanged.connect(self.predict_answer)
         row.addWidget(self.predict)
         self.review_btn = btn(t("Review this code", "审查这段代码"), kind="link")
-        self.review_btn.clicked.connect(lambda: self.import_program(self.edit.toPlainText(), ""))
+        self.review_btn.clicked.connect(lambda: self.import_program(self.active_editor().toPlainText(), ""))
         row.addWidget(self.review_btn)
         self.tip = label("", 14, INK)
         self.tip.setWordWrap(True)
@@ -250,7 +285,7 @@ class Coach(QWidget):
         super().resizeEvent(event)
         compact = self.width() < 1250
         self.side.setFixedWidth(211 if compact else 247)
-        for editor in (self.edit, self.python, self.java):
+        for editor in (self.edit, self.python, self.java, self.port_edit):
             editor.size_font(13 if compact or self.height() < 770 else 15)
 
     def session(self):
@@ -276,6 +311,7 @@ class Coach(QWidget):
             drafts=self.drafts,
             completed=sorted(self.completed),
             shape=self.bench.shape.currentIndex(),
+            pair_style=self.pair_style.currentIndex(),
         )
         s.update({f"index{i}": v for i, v in enumerate(self.indices)})
         try:
@@ -284,6 +320,23 @@ class Coach(QWidget):
             tmp.replace(self.path)
         except OSError:
             self.lab.setWindowTitle(self.t("Could not save Coach drafts", "无法保存教练草稿"))
+
+    def change_pair(self):
+        if self.guard or self.mode != 1:
+            return
+        if "coach" in self.lab.jobs:
+            self.lab.cancel()
+        self.load()
+        self.save_timer.start()
+
+    def compare_lesson(self, index):
+        self.lab.open_coach()
+        self.indices[1] = PATTERN_START + index - ADVANCED_START
+        self.pair_style.blockSignals(True)
+        self.pair_style.setCurrentIndex(2)
+        self.pair_style.blockSignals(False)
+        self.select(1)
+        self.list.scrollToItem(self.list.currentItem())
 
     def select(self, mode):
         if "coach" in self.lab.jobs:
@@ -298,6 +351,7 @@ class Coach(QWidget):
             b.setChecked(i == mode)
         self.demo_btn.setVisible(mode == 0)
         self.time_btn.setVisible(mode == 0)
+        self.pair_style.setVisible(mode == 1)
         self.review_btn.setVisible(mode != 0)
         self.predict.setVisible(mode == 2)
         self.reveal_btn.setVisible(mode == 3)
@@ -331,6 +385,9 @@ class Coach(QWidget):
 
     def load(self):
         t = self.t
+        self.port_reset.setVisible(self.mode == 1 and self.pair_style.currentIndex() == 2)
+        self.edit_title.setText(t("Your Python", "你的 Python"))
+        self.lesson_btn.setVisible(self.mode == 1 and self.lesson.lesson_index is not None)
         self.score.setText(
             t(f"{len(self.completed)} / 20 refactored", f"已完成 {len(self.completed)} / 20 项重构")
         )
@@ -357,14 +414,31 @@ class Coach(QWidget):
         self.title.setText(t(*item.title))
         self.tip.setText(t(*item.tip))
         if self.mode == 1:
-            self.summary.setText(
-                t(
-                    "Edit the Python version and compare its output with Java 17.",
-                    "编辑 Python 版本并与 Java 17 对比输出。",
-                )
+            style = self.pair_style.currentIndex()
+            self.edit_title.setText(
+                t("Direct Python port", "Python 直接移植")
+                if style == 1
+                else t("Python idiom", "Python 惯用写法")
             )
-            self.other_title.setText(t("Java 17 reference", "Java 17 参考代码"))
-            self.java.setPlainText(item.java)
+            if style == 2:
+                self.summary.setText(t("Try it   ·   ", "动手试试   ·   ") + t(*item.port.experiment))
+                self.other.setCurrentWidget(self.port_edit)
+                self.other_title.setText(t("Direct Python port", "Python 直接移植"))
+                self.guard = True
+                self.port_edit.setPlainText(self.drafts.get(self.port_key, item.direct))
+                self.guard = False
+            else:
+                self.summary.setText(
+                    t(
+                        "Edit the Python version and compare with Java 17. Choose “Idiom vs direct port” to experiment with both Python drafts.",
+                        "编辑 Python 代码并与 Java 17 比较。选择「惯用写法与直接移植」即可同时编辑两个 Python 草稿并进行实验。",
+                    )
+                )
+                self.other.setCurrentWidget(self.java)
+                self.other_title.setText(t("Java 17 reference", "Java 17 参考代码"))
+                self.java.setPlainText(item.java)
+            if style:
+                self.tip.setText(t(*item.port.tradeoff))
             self.reason.setText(t("Porting note", "迁移提示"))
         elif self.mode == 2:
             self.summary.setText(
@@ -424,6 +498,31 @@ class Coach(QWidget):
         self.message(
             self.t("Original output", "原始输出") + "  ·  " + self.lesson.before, GREEN if ok else RED
         )
+
+    def active_editor(self):
+        if self.mode == 1 and self.port_edit.hasFocus():
+            return self.port_edit
+        return self.edit
+
+    def reset_port(self):
+        self.port_edit.selectAll()
+        self.port_edit.insertPlainText(self.lesson.direct)
+        self.port_edit.moveCursor(self.port_edit.textCursor().Start)
+        self.port_edit.setFocus()
+
+    def port_changed(self):
+        if self.guard or self.mode != 1:
+            return
+        if "coach" in self.lab.jobs:
+            self.lab.cancel()
+        source = self.port_edit.toPlainText()
+        if source == self.lesson.direct:
+            self.drafts.pop(self.port_key, None)
+        else:
+            self.drafts[self.port_key] = source
+        self.port_edit.point(0)
+        self.save_timer.start()
+        self.clear_result()
 
     def edited(self):
         if self.guard:
@@ -555,7 +654,7 @@ class Coach(QWidget):
         if self.mode == BENCHMARK:
             a, b = self.bench.editors
             return (a if a.hasFocus() else b).toPlainText()
-        code = self.edit.toPlainText()
+        code = self.active_editor().toPlainText()
         if self.mode == 3:
             code += f"\nprint(solve({self.lesson.cases[0][0]!r}))\n"
         return code
@@ -612,8 +711,10 @@ class Coach(QWidget):
         if self.mode == 2:
             self.reveal()
         code = self.edit.toPlainText()
-        other = self.java.toPlainText() if self.mode == 1 else self.python.toPlainText()
+        other = self.other.currentWidget().toPlainText()
         action = ("review", "pattern", "pitfall", "challenge")[self.mode]
+        if self.mode == 1 and self.pair_style.currentIndex() == 2:
+            action = "review"
         req = dict(
             coach=action,
             code=code,
@@ -654,7 +755,9 @@ class Coach(QWidget):
             left = pair[0]
             if self.mode or left["error"]:
                 self.edit.point(left["line"], bool(left["error"]))
-            labels = [t("Your Python", "你的 Python"), self.other_title.text()]
+            if self.mode == 1 and self.pair_style.currentIndex() == 2 and len(pair) == 2:
+                self.port_edit.point(pair[1]["line"], bool(pair[1]["error"]))
+            labels = [self.edit_title.text(), self.other_title.text()]
             text = "\n".join(
                 f"{name}   ·   " + (r["error"] or r["output"].rstrip() or "∅")
                 for name, r in zip(labels, pair)

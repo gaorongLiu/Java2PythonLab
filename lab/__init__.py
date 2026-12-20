@@ -1,3 +1,3 @@
 """Java2Python Lab desktop teaching environment."""
 
-__version__ = "3.6"
+__version__ = "3.7"
